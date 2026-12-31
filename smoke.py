@@ -128,7 +128,7 @@ with sync_playwright() as api:
     assert page.input_value("[name=w1]")=="840"
     page.click("text=Save changes")
     page.reload()
-    assert "Sample curve" in page.inner_text("#lead")
+    assert "Sample curve" in page.text_content("#lead"), page.text_content("#lead")
     assert page.locator("#curveInputs div").count()==4
     page.click("#terrain summary")
     page.select_option("#collection","demo")
