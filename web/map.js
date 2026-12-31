@@ -1,7 +1,7 @@
 "use strict";
 (()=>{
   const canvas=document.querySelector("#map canvas"),ctx=canvas.getContext("2d");
-  const home=[44.986,-93.276];
+  let home=[originPlace().lat,originPlace().lon];
   let center=home,z=9,w=0,h=0,roads=[],match=null,selected=null,drag=null;
   const colors={Gravel:"#af5600",Road:"#446ea3",Other:"#9468ba",Restricted:"#c4344c",Unknown:"#919c9a"};
   const world=()=>256*2**z;
@@ -64,16 +64,17 @@
       for(let i=0;i<w;i+=50) ctx.strokeRect(i,0,50,h);
       for(let j=0;j<h;j+=50) ctx.strokeRect(0,j,w,50);
     }
+    if(tripLine())stroke(tripLine(),"#9653ae",3);
     for(const r of roads) stroke(r.path,colors[r.kind],r.kind==="Gravel"?4:2);
     for(const s of visible) if(s.path) stroke(s.path,"#143c32",3);
     if(selected?.path) stroke(selected.path,"#01aba3",5);
     if(plan) for(const part of plan.parts) stroke(part.path,part.attempt?"#00857c":"#7522bf",5);
-    pin(home,"N","#61736c");
+    pin(home,"S","#61736c");
     visible.forEach((s,i)=>pin([s.lat,s.lon],i+1,s.i===selected?.i?"#00857c":"#153f35"));
     ctx.strokeStyle="#213c31";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(w/2-6,h/2);ctx.lineTo(w/2+6,h/2);
     ctx.moveTo(w/2,h/2-6);ctx.lineTo(w/2,h/2+6);ctx.stroke();
     const km=leg(gps(0,h/2),gps(w,h/2)).m/1000;
-    $("mapState").textContent=center.map(v=>v.toFixed(4)).join(", ")+" · "+km.toFixed(2)+" km across · zoom "+z+" · N = North Loop · "+(isDemo()?"Fictional pins":"My segments");
+    $("mapState").textContent=center.map(v=>v.toFixed(4)).join(", ")+" · "+km.toFixed(2)+" km across · zoom "+z+" · S = start · "+(isDemo()?"Fictional pins":"My segments");
   }
   function fit(path){
     if(!path.length) return;
@@ -142,8 +143,13 @@
     const search=$("roadName").value.toLowerCase();
     const min=+$("minRoad").value;
     const sort=$("roadSort").selectedIndex;
-    const filtered=prospects.filter(r=>r.km>=min && String(r.way.name).toLowerCase().includes(search))
+    const preference=$("texture").selectedIndex;
+    const fine=r=>["fine_gravel","compacted"].includes(r.way.surface);
+    const line=tripLine(),width=+$("widthKm").value;
+    const filtered=prospects.filter(r=>preference!==2||fine(r))
+      .filter(r=>!line||tripGap(...r.way.path[0],line)<=width).filter(r=>r.km>=min && String(r.way.name).toLowerCase().includes(search))
       .sort((a,b)=>sort===0?b.km-a.km:sort===1?a.away-b.away:b.straightness-a.straightness);
+    if(preference===1)filtered.sort((a,b)=>Number(fine(b))-Number(fine(a)));
     $("prospectTotal").textContent="· "+filtered.length+" of "+prospects.length;
     if(!filtered.length){list.textContent="No matching tagged roads in this layer.";return;}
     let shown=0;
@@ -175,7 +181,7 @@
     if(!next.length) throw Error("No roads with geometry found.");
     const index=onlyGravel?null:surfaceIndex(next,next[0].path[0]);
     limited=onlyGravel;
-    prospects=gravelRoads(next).map(r=>({...r,away:offset(...r.way.path[0]).dist}));
+    prospects=gravelRoads(next).map(r=>({...r,away:offset(...r.way.path[0],originPlace()).dist}));
     roadList();
     roads=next;match=limited?null:index;review.replaceChildren();resetPlan();
     $("osmStatus").textContent=roads.length+(roads.length===1?" road":" roads")+" loaded · "+roads.filter(r=>r.kind==="Gravel").length+" gravel or compacted. Select a road or numbered pin. Loading another area replaces this layer.";
@@ -219,6 +225,20 @@
   };
   function zoom(d){z=Math.min(18,Math.max(3,z+d));render();}
   $("zoomIn").onclick=()=>zoom(1);$("zoomOut").onclick=()=>zoom(-1);
+  $("seeTrip").onclick=()=>{
+    $("atlas").open=true;render();fit(tripLine());
+    $("map").scrollIntoView({block:"center"});
+  };
+  $("mapBase").onclick=()=>{
+    const name=prompt("Save this map center as",center.map(v=>v.toFixed(4)).join(", "));
+    if(name)saveBase({name,lat:center[0],lon:center[1]});
+  };
+  document.addEventListener("basechange",()=>{
+    const origin=originPlace();
+    home=[origin.lat,origin.lon];center=home;z=10;
+    for(const r of prospects)r.away=offset(...r.way.path[0],origin).dist;
+    roadList();
+  });
   $("home").onclick=()=>{center=home;z=10;render();};
   $("fit").onclick=()=>fit(visible.flatMap(traceOf));
   $("tiles").onchange=()=>{
@@ -258,7 +278,7 @@
     if(nearest) inspect(nearest);
     else {center=gps(x,y);render();}
   };
-  document.querySelector("tbody").addEventListener("click",e=>{
+  $("rankRows").addEventListener("click",e=>{
     if(e.target.dataset.map==null)return;
     const s=visible.find(s=>s.i===+e.target.dataset.map);
     $("atlas").open=true;render();fit(traceOf(s));inspect(s);
@@ -364,6 +384,12 @@
   };
   resetPlan(true);
   $("atlas").ontoggle=render;
-  document.addEventListener("shortlist",()=>{selected=null;$("inspection").replaceChildren();resetPlan(true);});
+  let priorLine=null,priorFilter="";
+  document.addEventListener("shortlist",()=>{
+    const filter=$("widthKm").value+"|"+$("texture").value;
+    if(priorLine!==tripLine()||priorFilter!==filter){
+      priorLine=tripLine();priorFilter=filter;roadList();
+    }
+    selected=null;$("inspection").replaceChildren();resetPlan(true);});
   new ResizeObserver(render).observe(canvas);
 })();

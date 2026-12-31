@@ -36,8 +36,8 @@ function sensitivity(s,profile,wind){
 
 function rankCSV(rows,scenario){
   const headings=["collection","bike","attempt","wind","gravel_crr","power_percent","name","strava_id","status","kom_checked","km","grade_percent","surface","kom_seconds",
-    "pr_seconds","athletes","km_from_north_loop","target_kmh","solo_w","group_w","available_w","reserve_percent",
-    "curve_source","effective_cda","bike_kg","approach_km","crossover_km","early_pull_pct","late_pull_pct","your_pull_pct","follower_drag_pct","position","pair_min_minutes"];
+    "pr_seconds","athletes","km_from_start","target_kmh","solo_w","group_w","available_w","reserve_percent",
+    "curve_source","effective_cda","bike_kg","approach_km","crossover_km","early_pull_pct","late_pull_pct","your_pull_pct","follower_drag_pct","position","pair_min_minutes","condition","km_from_drive","possible_record","start_name"];
   const quote=value=>{
     let v=String(value??"");
     if(typeof value==="string"&&/^[\s\x00-\x1f]*[=+@\-]/.test(v))v="'"+v;
@@ -47,7 +47,7 @@ function rankCSV(rows,scenario){
     s.km,s.grade,s.surface,s.kom,s.pr,s.athletes,+s.dist.toFixed(2),s.speed?+(s.speed*3.6).toFixed(2):null,
     ...[s.solo,s.assisted,s.available,s.reserve].map(v=>v==null?null:+v.toFixed(2)),
     s.source,s.cda,s.bikeKg,s.plan?.approach,s.plan?.crossover,s.plan?.early,s.plan?.late,
-    s.plan?+s.plan.lead.toFixed(2):null,scenario.draft,scenario.position,scenario.minMinutes])]
+    s.plan?+s.plan.lead.toFixed(2):null,scenario.draft,scenario.position,scenario.minMinutes,s.texture,s.gap==null?null:+s.gap.toFixed(2),s.record?"Review":"",scenario.start])]
     .map(line=>line.map(quote).join(",")).join("\r\n")+"\r\n";
 }
 if(typeof module!=="undefined")module.exports={finishTime,sensitivity,rankCSV};

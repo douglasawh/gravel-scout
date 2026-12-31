@@ -21,6 +21,7 @@ function filterRows(rows,options){
     if(query&&![s.name,s.id,s.notes].some(v=>v&&String(v).toLowerCase().includes(query)))return false;
     if(options.status==="Active"&&["Held","Skip"].includes(s.status))return false;
     if(!["All","Active"].includes(options.status)&&options.status!==(s.status||"Scouting"))return false;
+    if(options.requirement==="Possible record")return !!s.record;
     if(options.requirement==="Unranked")return s.reserve==null;
     if(options.requirement==="Solo viable")return s.solo>0&&s.solo<=s.available;
     if(options.requirement==="Needs group")return s.assisted>0&&s.assisted<=s.available&&s.solo>s.available;
@@ -30,6 +31,7 @@ function filterRows(rows,options){
   const criterion={
     "Reserve":s=>s.reserve==null?Infinity:-s.reserve,
     "Nearest":s=>s.dist,
+    "Closest to drive":s=>s.gap??s.dist,
     "Least riders":s=>s.athletes??Infinity,
     "Closest PR":s=>s.pr&&s.kom?Math.abs(s.pr-s.kom)/s.kom:Infinity,
     "Shortest":s=>s.km,

@@ -1,7 +1,14 @@
 "use strict";
 (()=>{
   let hours=[],locationName="";
-  const clockLocal=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",timeZoneName:"short"});
+  let clockLocal,localHour,revision=0;
+  document.addEventListener("basechange",()=>{
+    revision++;hours=[];selectedWind=null;
+    $("hour").replaceChildren(new Option("Fetch to compare hours"));
+    $("hour").disabled=true;$("hourInfo").textContent="";
+    $("windBadge").textContent="· Still air";
+    $("weatherStatus").textContent="Starting point changed. Fetch a new forecast.";
+  });
   function setWind(value,label){
     selectedWind=value;
     $("windBadge").textContent="· "+(value?value.speed+" km/h from "+value.from+"° "+label:"Still air");
@@ -27,28 +34,35 @@
     setWind(hour,clockLocal.format(hour.ms));
   };
   $("forecast").onclick=async()=>{
-    const target=$("weatherPoint").selectedIndex?visible[0]:{lat:44.986,lon:-93.276};
-    if(!target){$("weatherStatus").textContent="Select North Loop or show at least one segment.";return;}
+    const token=revision;
+    const target=$("weatherPoint").selectedIndex?visible[0]:originPlace();
+    if(!target){$("weatherStatus").textContent="Select Starting point or show at least one segment.";return;}
     const latitude=target.lat.toFixed(2),longitude=target.lon.toFixed(2);
     const query=new URLSearchParams({latitude,longitude,past_days:1,forecast_days:4,
-      timeformat:"unixtime",wind_speed_unit:"kmh",hourly:"wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,precipitation"});
+      timezone:"auto",timeformat:"unixtime",wind_speed_unit:"kmh",hourly:"wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,precipitation"});
     $("forecast").disabled=true;
     $("weatherStatus").textContent="Loading forecast…";
     try{
       const response=await fetch("https://api.open-meteo.com/v1/forecast?"+query,{signal:AbortSignal.timeout(15000)});
       if(!response.ok) throw Error("Forecast HTTP "+response.status);
-      hours=forecastHours(await response.json(),Date.now());
+      const payload=await response.json();
+      if(token!==revision)return;
+      const timeZone=payload.timezone||"UTC", next=forecastHours(payload,Date.now());
+      clockLocal=new Intl.DateTimeFormat("en-US",{timeZone,weekday:"short",month:"short",day:"numeric",hour:"numeric",timeZoneName:"short"});
+      localHour=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone});
+      hours=next;
       locationName=latitude+", "+longitude;
       $("hour").replaceChildren(...hours.map((v,i)=>new Option(clockLocal.format(v.ms)+" · "+v.speed+" km/h",i)));
       $("hour").disabled=false;
       $("hour").selectedIndex=0;
       $("hour").onchange();
-      $("weatherStatus").textContent="Forecast loaded. Change the hour to rerank all segments.";
+      $("weatherStatus").textContent="Forecast loaded · "+timeZone+". Change the hour to rerank all segments.";
     }catch(error){
+      if(token!==revision)return;
       $("weatherStatus").textContent=error.message+" Current scenario unchanged. Manual wind is available.";
     }finally{$("forecast").disabled=false;}
   };
-  const localHour=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"America/Chicago"});
+
   const results=$("results");
   function invalidate(){results.replaceChildren();}
   document.addEventListener("shortlist",invalidate);
@@ -81,7 +95,8 @@
       if(winner)best.push(winner);
     }
     best.sort((a,b)=>($("terrainMode").selectedIndex===0?
-      Number(a.terrain==="Small field")-Number(b.terrain==="Small field"):0)||b.reserve-a.reserve);
+      Number(a.terrain==="Small field")-Number(b.terrain==="Small field"):0)||
+      ($("texture").selectedIndex===1?Number(b.texture==="Smooth")-Number(a.texture==="Smooth"):0)||b.reserve-a.reserve);
     if(!best.length){
       results.textContent="No complete forecast windows. Check limits, direction, KOM, surface and filters.";return;
     }

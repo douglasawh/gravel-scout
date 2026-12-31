@@ -3,13 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gravel Scout • Segment planner</title>
 <link rel="stylesheet" href="style.css">
-<header><div><b><svg width="40" height="25" viewBox="0 0 40 25" aria-hidden="true"><path fill="#c4f16a" d="M0 24 16 1l6 9 5-7 13 21H28L16 9 6 24z"/></svg> Gravel Scout</b><span>MINNEAPOLIS &nbsp; / &nbsp; MN</span></div></header>
+<header><div><b><svg width="40" height="25" viewBox="0 0 40 25" aria-hidden="true"><path fill="#c4f16a" d="M0 24 16 1l6 9 5-7 13 21H28L16 9 6 24z"/></svg> Gravel Scout</b><span id="baseName">North Loop</span></div></header>
 <main>
 <p id="storageStatus" role="alert" hidden></p>
 <nav><h1>Segment shortlist</h1><div><button id="profile">Rider & bikes</button> <button id="add" class="primary">＋ Add segment</button></div></nav>
 <section class="hero">
 <div><small id="lead"></small><h2 id="winner"></h2><div id="detail"></div><p id="summary"></p></div>
-<svg id="radar" viewBox="-118 -118 236 236" role="img" aria-label="Relative start locations around North Loop, north up"></svg>
+<svg id="radar" viewBox="-118 -118 236 236" role="img" aria-label="Start locations relative to your selected base, north up"></svg>
 </section>
 <nav class="filters">
 <label>Collection<select id="collection"><option value="demo">Demo · fictional</option><option value="real">My segments</option></select></label>
@@ -20,6 +20,36 @@
 <label>History<select id="historyFilter"><option>All</option><option>No known effort</option><option>PR or local match</option></select></label>
 <label>Radius · km<input type="number" id="radius" min="1" max="20016" value="80"></label>
 </nav>
+<details id="travel">
+<summary>Start location, trips & gravel <span id="tripBadge"></span></summary>
+<nav class="controls">
+<nav class="controls">
+<label>Starting point<select id="base"></select></label><button id="deleteBase">Forget start</button>
+<label>City or postal code<input type="search" maxlength="100" id="city"></label><button id="citySearch">Look up city</button>
+</nav>
+<p>Look up city sends only your search text to Open-Meteo (GeoNames). Pick a result to save it locally. Switching starts resets the radius to 80 km. You can also enter coordinates offline or use the map center.</p>
+<div id="cityResults" role="status"></div>
+<nav class="controls">
+<label>Place name<input id="placeName" maxlength="120"></label>
+<label>Latitude<input type="number" step="any" id="placeLat"></label>
+<label>Longitude<input type="number" step="any" id="placeLon"></label>
+<button id="saveBase">Save & use</button></nav>
+<p id="baseInfo"></p>
+<code id="baseCommand"></code>
+<nav class="controls">
+<label>Search area<select id="corridor"><option value="radius">Around starting point</option><option value="duluth">I-35 to Duluth</option><option value="shore">Duluth + North Shore</option><option disabled value="custom">Custom drive</option></select></label>
+<label>Max distance from line · km<input type="number" min="0.1" max="200" step="any" value="20" id="widthKm"></label>
+<label>Gravel condition<select id="texture"><option>All</option><option>Smooth first</option><option>Smooth only</option></select></label>
+<button id="loadTrip">Load drive GPX</button><input hidden type="file" accept=".gpx" id="driveFile">
+<button id="seeTrip">Show corridor</button></nav>
+<p id="tripNote">Corridors replace the radius and measure straight-line distance from the drive to each start. Presets are approximate. Load a single GPX track for a closer match. Custom routes stay in this tab.</p>
+<p>Mark verified gravel condition in Edit. For road discovery, fine gravel and compacted tags are clues only. Choose Firmer under Power curve to test lower resistance.</p>
+</details>
+<details id="personalList">
+<summary>My records <span id="recordBadge"></span></summary>
+<p id="recordInfo"></p><button id="recordImport">Import private JSON</button> <button id="reviewRecords">Review possible matches</button> <button id="forgetRecords">Clear record list</button>
+<div class="recordScroll"><table><thead><tr><th>Segment</th><th>km</th><th>Elev m</th><th>Time</th><th>km/h</th><th>Date</th></tr></thead><tbody id="recordRows"></tbody></table></div>
+</details>
 <details id="strategy">
 <summary>Position & two-rider plan <span id="strategyBadge"></span></summary>
 <nav class="controls">
@@ -56,11 +86,11 @@
 <nav class="controls">
 <label>Find name, notes or ID<input type="search" id="query"></label>
 <label>Status<select id="state"><option>Active</option><option>All</option><option>Scouting</option><option>Priority</option><option>Held</option><option>Skip</option></select></label>
-<label>Power<select id="requirement"><option>All</option><option>In range</option><option>Solo viable</option><option>Needs group</option><option>Unranked</option></select></label>
-<label>Sort by<select id="sort"><option>Reserve</option><option>Nearest</option><option>Least riders</option><option>Closest PR</option><option>Shortest</option><option>Longest</option></select></label>
+<label>Power<select id="requirement"><option>All</option><option>In range</option><option>Solo viable</option><option>Needs group</option><option>Unranked</option><option>Possible record</option></select></label>
+<label>Sort by<select id="sort"><option>Reserve</option><option>Nearest</option><option>Closest to drive</option><option>Least riders</option><option>Closest PR</option><option>Shortest</option><option>Longest</option></select></label>
 <button id="clearRefine">Reset</button>
 </nav>
-<p>Active hides segments marked Held or Skip. In range uses the selected attempt mode. Needs group means the group estimate fits your curve but the solo estimate exceeds it.</p>
+<p>Active hides segments marked Held or Skip. In range uses the selected attempt mode. Possible record checks all locations in radius mode. Needs group means the group estimate fits your curve but the solo estimate exceeds it.</p>
 </details>
 <details id="curvePanel">
 <summary>Power curve & gravel conditions <span id="curveBadge"></span></summary>
@@ -82,9 +112,9 @@
 <button id="applyWind">Apply wind</button><button id="clearWind">Still air</button>
 </nav>
 <nav class="controls">
-<label>Forecast location<select id="weatherPoint"><option>North Loop</option><option>Leading segment start</option></select></label>
+<label>Forecast location<select id="weatherPoint"><option>Starting point</option><option>Leading segment start</option></select></label>
 <button id="forecast">Fetch forecast</button>
-<label>Minneapolis time<select id="hour" disabled><option>Fetch to compare hours</option></select></label>
+<label>Forecast local time<select id="hour" disabled><option>Fetch to compare hours</option></select></label>
 </nav>
 <p role="status" id="weatherStatus">Forecasts are optional. Fetch sends the chosen point rounded to 0.01° to Open-Meteo.</p>
 <p id="hourInfo"></p>
@@ -98,7 +128,7 @@
 <label>Max prior rain/snow · mm<input type="number" min="0" id="maxRain" placeholder="Any"></label>
 <button id="compare" class="primary">Compare starts</button>
 </nav>
-<p>Future whole hours in Minneapolis time. Wind changes each hour of a longer effort. Limits apply to every hour used. Check actual conditions and daylight independently.</p>
+<p>Future whole hours in Forecast local time. Wind changes each hour of a longer effort. Limits apply to every hour used. Check actual conditions and daylight independently.</p>
 <div id="results" aria-live="polite"></div>
 </details>
 <p>One wind field applies to every candidate. Direction is where the wind comes from (270° = west). A trace takes priority over a manual bearing. Wind excludes entries without a direction from ranking. Forecast wind at 10 m can overstate what reaches a rider. Precipitation includes snow water equivalent and does not predict gravel firmness.</p>
@@ -107,7 +137,7 @@
 <details id="atlas">
 <summary>Explore roads & segment traces</summary>
 <nav class="controls">
-<button id="fit">Fit results</button><button id="home">North Loop</button>
+<button id="fit">Fit results</button><button id="home">Starting point</button><button id="mapBase">Use center as start</button>
 <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
 <label class="inline"><input type="checkbox" id="tiles"> Show OSM tiles</label>
 <label class="inline"><input type="checkbox" id="gravelOnly"> Gravel search · up to 20 km</label>
@@ -120,7 +150,7 @@
 <p id="osmStatus" role="status">Zoom to a rural area under 6 km wide to load roads. Local Overpass JSON also works offline.</p>
 <details id="prospects">
 <summary>Browse gravel roads <span id="prospectTotal"></span></summary>
-<p>These are individual mapped roads, including compacted surfaces. Confirm actual segment boundaries and records in Strava. Look up longer roads first, or sort by distance from North Loop.</p>
+<p>These are individual mapped roads, including compacted surfaces. Confirm actual segment boundaries and records in Strava. Look up longer roads first, or sort by distance from your starting point.</p>
 <nav class="controls">
 <label>Road name<input id="roadName" type="search" placeholder="Any road"></label>
 <label>Minimum km<input id="minRoad" type="number" min="0" step="0.1" value="0"></label>
@@ -153,14 +183,14 @@
 </details>
 <nav><strong id="count"></strong><div><button id="upload">Import JSON / GPX</button> <button id="csv">Ranking CSV</button> <button id="save">Export segments</button></div></nav>
 <input hidden type="file" id="file" accept=".json,.gpx">
-<div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th>KOM</th><th>Target pace</th><th>Solo</th><th>Pair</th><th>Available</th><th id="reserveHeading">Reserve ↓</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th>KOM</th><th>Target pace</th><th>Solo</th><th>Pair</th><th>Available</th><th id="reserveHeading">Reserve ↓</th><th></th></tr></thead><tbody id="rankRows"></tbody></table></div>
 <p id="note"></p>
 <details><summary>How are segments ranked?</summary>
 <p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. Drafting reduces aerodynamic drag only while following. Set the sheltered reduction under Rider & bikes.</p>
-<p>Start distances are straight-line from North Loop. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
+<p>Start distances are straight-line from your starting point. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
 <details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and KOM. Use Rider & bikes to replace the example power curve.</p></details>
 <details id="privacy"><summary>Local backup & restore</summary>
-<p>Save all bikes, rider settings, power values and personal segments to one private JSON file. Imports replace the current collection after confirmation. Road layers, forecast data and temporary ride plans are excluded.</p>
+<p>Save all bikes, rider settings, records, saved locations, power values and personal segments to one private JSON file. Imports replace the current collection after confirmation. Road layers, forecast data and temporary ride plans are excluded.</p>
 <button id="backup">Download private backup</button> <button id="restore">Restore backup</button>
 <input id="restoreFile" type="file" accept=".json" hidden>
 </details>
@@ -175,7 +205,7 @@
 <p id="uncertainty"></p>
 <button id="closeAnalysis" class="primary">Close</button>
 </dialog>
-<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
 <script src="analysis.js"></script><script src="details.js"></script>
 <script src="curve.js"></script>

@@ -42,7 +42,7 @@ Only serve the web directory. Keep ride files and tokens outside it. The UI uses
 
 1. Open **Rider & bikes**. Enter rider mass including kit, bike mass including bottles and gear, and best average watts by duration. Save a separate bike to compare setups. CdA is the combined drag area in square meters. Crr is a dimensionless rolling resistance coefficient.
 2. Find a candidate with [Strava Explore](https://www.strava.com/segments/explore). Check surface, direction, distance, average grade, coordinates at the start and the current men's record. Use **Add segment** and enter the KOM in seconds. Leave unknown records blank.
-3. Start in Solo or choose Two riders for longer records. The green dot is the highest-ranked start on a north-up distance plot. Radius is straight-line distance from the approximate center of North Loop, not riding distance. Adding or importing expands the radius as needed and shows all surfaces for review.
+3. Start in Solo or choose Two riders for longer records. The green dot is the highest-ranked start on a north-up distance plot. Radius is straight-line distance from the selected starting point. With no saved locations, adding or importing in radius mode expands the radius for review.
 4. Narrow to gravel and compare short and long efforts separately. Review access, traffic, sightlines, speed limits and trail rules in person. Skip unsuitable segments.
 
 ### Optional Strava discovery
@@ -120,7 +120,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 Open **Wind & recent precipitation**. Enter meteorological wind direction (from north is 0°, west is 270°) and speed in km/h. Traces use distance-weighted air resistance along each leg. For a start-only segment set the travel bearing in Edit or provide a numeric heading field in JSON. A segment without either stays unranked in wind.
 
-For a forecast, choose North Loop or the leading visible start, then **Fetch forecast**. The app sends the selected coordinates rounded to 0.01° to [Open-Meteo](https://open-meteo.com/en/docs). The public endpoint is for [noncommercial use](https://open-meteo.com/en/terms). Attribution for weather data and derived estimates is Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Times use America/Chicago and include zone abbreviations. Each selected hour applies to the whole list and entire effort. Fetch again to change locations. No forecasts are saved. Prior 24-hour precipitation includes the hour ending at the forecast timestamp and may combine modeled history and forecast data.
+For a forecast, choose your saved start or the leading visible start, then **Fetch forecast**. The app sends the selected coordinates rounded to 0.01° to [Open-Meteo](https://open-meteo.com/en/docs). The public endpoint is for [noncommercial use](https://open-meteo.com/en/terms). Attribution for weather data and derived estimates is Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Times use the forecast location’s time zone (UTC fallback). Each selected hour applies to the whole list and entire effort. Fetch again to change locations. No forecasts are saved. Prior 24-hour precipitation includes the hour ending at the forecast timestamp and may combine modeled history and forecast data.
 
 With wind the model replaces v² in the drag term by the length-weighted mean of relative airspeed magnitude times its nonnegative forward component. It ignores sailing effects, shelter, gust variation and yaw-dependent CdA. Use manual wind to test lower exposure. Recorded 10 m wind is not a measurement at handlebar height.
 
@@ -252,3 +252,19 @@ Only use the gravel-only layer for discovery. Load a smaller full extract for su
 ## Custom power durations
 
 Import a JSON object with format `scout-power-1`, a name, optional massKg, and parallel arrays seconds, watts and sources. Use increasing whole seconds from 1 to 28800, nonincreasing positive watts and source labels Imported, Manual or Estimated. A custom curve replaces the previous curve after review. The app interpolates watts on log time only between supplied points. Uncovered durations stay unranked. Existing segments and bikes are preserved. Keep a backup when switching between seasonal and lifetime curves.
+
+## Travel and surface filters
+
+Open **Start location, trips & gravel**. North Loop is the initial starting point. For another city, use **Look up city** and select a result. The optional [Open-Meteo geocoder](https://open-meteo.com/en/docs/geocoding-api) sends the search text to Open-Meteo and uses GeoNames data. To work offline enter a name and decimal coordinates, or pan the map and select **Use center as start**. Locations and the active selection are stored in this browser and included in private backups.
+
+Changing starts resets the radius to 80 km and clears wind and forecast data. It also updates the map, distance plot, nearby sort, weather target and suggested local Strava command. Save that command's JSON output to a new private file and import it. Searches require your own Strava API setup. A different starting point does not fetch segments automatically. Ranking CSV now uses `km_from_start` and includes the start label. Review exports for personal details before sharing.
+
+For a trip choose **I-35 to Duluth**, **Duluth + North Shore** or **Load drive GPX**. Minnesota presets stay anchored in Minneapolis. A custom route can start elsewhere. Use one continuous route or track segment up to 1,000 km and 20,000 points. A purple line shows the drive. The corridor replaces the radius. **Closest to drive** sorts by the approximate perpendicular distance from each start to the nearest part of the line. Road discovery uses the first point of each mapped way. These are rough geographic filters. They cannot estimate driving time, lake crossings or legal access. The drive GPX stays in memory until reload. Optional maps and weather requests may reveal the area viewed.
+
+Under **Rider & bikes**, enter tire model, measured width, tubeless setup, front and rear PSI and optional rider height. Unknown pressures can stay blank. These are setup notes. Each saved bike has its own rolling coefficient and drag settings. Mark gravel condition under **Edit**. **Smooth first** prioritizes marked starts within terrain groups when sorting by reserve. **Smooth only** hides unconfirmed starts. In road discovery the closest proxies are fine gravel and compacted tags. Check actual conditions. Use **Firmer** to explore a lower rolling coefficient.
+
+## Private records
+
+Use **My records → Import private JSON**. A starter file has `format` set to `scout-kit-1`, a validated backup `profile`, and a `records` array. Each record contains `name`, `km`, `seconds`, `elev` (displayed meters) and `date` (YYYY-MM-DD). The first prompt merges records by name and distance. The second independently offers the rider profile and bike. Existing segments stay intact. Back up first if you already customized your power curve.
+
+**Review possible matches** searches your saved segments across all locations. Matching requires a unique record with the same name ignoring case and extra spaces, within 10 meters of the listed distance. Check the original segment before marking Held. Matching cannot identify a current leaderboard, recover missing coordinates or infer grade from the displayed elevation. Use the ID-based list tool for confirmed links. Keep the private kit and backups outside the public web directory.

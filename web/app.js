@@ -10,7 +10,7 @@ function activeProfile(){
   const position=$("position").value;
   const bikes=p.bikes.map(b=>({...b,crr:b.crr*factor,
     cda:position==="Hoods"?(b.hoods??.38):position==="Drops"?(b.drops??.33):b.cda}));
-  return {...p,pair,watts:p.watts.map(w=>w*percent/100),bikes};
+  return {...p,origin:originPlace(),pair,watts:p.watts.map(w=>w*percent/100),bikes};
 }
 const demo = [
   ["Orchard straight",1.8,0.1,178,45.11,-93.7],
@@ -34,7 +34,129 @@ function persist(){
   }
   draw();
 }
-let visible=[],selectedWind=null;
+let visible=[],selectedWind=null,drivePath=null;
+function originPlace(){return data.places?.[data.base-1]||northLoop;}
+function refreshBase(){
+  const origin=originPlace();
+  $("base").replaceChildren(...[northLoop,...data.places||[]].map((r,i)=>new Option(r.name,i)));
+  $("base").value=String(data.base||0);
+  $("deleteBase").disabled=!data.base;
+  $("baseName").textContent=origin.name;
+  $("weatherPoint").options[0].text=origin.name;
+  $("baseInfo").textContent=origin.name+" · "+origin.lat.toFixed(5)+", "+origin.lon.toFixed(5)+
+    " · Local Strava search with client ID configured";
+  $("baseCommand").textContent="python3 discover.py --authorize --lat "+origin.lat.toFixed(5)+" --lon "+origin.lon.toFixed(5)+" --km 10";
+  $("goLat").value=origin.lat;$("goLon").value=origin.lon;
+}
+function changeBase(index){
+  data.base=index;
+  $("corridor").value="radius";
+  if($("requirement").value==="Possible record")$("requirement").selectedIndex=0;
+  $("radius").value=80;
+  refreshBase();
+  document.dispatchEvent(new Event("basechange"));
+  persist();
+}
+function saveBase(place){
+  try{
+    const [entry]=checkedPlaces([place]);
+    const places=data.places||[];
+    let index=places.findIndex(x=>x.lat===entry.lat&&x.lon===entry.lon);
+    if(index<0){
+      data.places=checkedPlaces([...places,entry]);
+      index=places.length;
+    }
+    changeBase(index+1);$("cityResults").replaceChildren();
+    $("travel").open=true;
+  }catch(err){alert(err.message);}
+}
+$("base").onchange=()=>changeBase(+$("base").value);
+$("deleteBase").onclick=()=>{
+  if(!data.base||!confirm("Forget this starting point? Your segments will stay saved."))return;
+  data.places.splice(data.base-1,1);changeBase(0);
+};
+$("saveBase").onclick=()=>saveBase({name:$("placeName").value,lat:$("placeLat").valueAsNumber,lon:$("placeLon").valueAsNumber});
+$("citySearch").onclick=async()=>{
+  const name=$("city").value.trim(),box=$("cityResults");
+  if(name.length<2){box.textContent="Enter a city or postal code.";return;}
+  $("citySearch").disabled=true;box.textContent="Looking up…";
+  try{
+    const response=await fetch("https://geocoding-api.open-meteo.com/v1/search?"+new URLSearchParams({name,count:8}),{signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error();
+    const hits=(await response.json()).results||[];
+    box.replaceChildren();
+    for(const hit of hits){
+      const entry={name:[hit.name,hit.admin1,hit.country].filter(Boolean).join(", ").slice(0,120),lat:hit.latitude,lon:hit.longitude};
+      const button=document.createElement("button");button.textContent=entry.name;
+      button.onclick=()=>saveBase(entry);box.append(button);
+    }
+    if(!hits.length)box.textContent="No matches. Try a nearby city or enter coordinates.";
+  }catch{box.textContent="Lookup unavailable. Enter coordinates or use the map.";}
+  finally{$("citySearch").disabled=false;}
+};
+$("city").onkeydown=e=>{if(e.key==="Enter")$("citySearch").click();};
+refreshBase();
+function tripLine(){
+  return {duluth:duluthLine,shore:shoreLine,custom:drivePath}[$("corridor").value]||null;
+}
+function showRecords(){
+  const rows=data.records||[];
+  $("recordBadge").textContent="· "+rows.length+" saved";
+  $("recordInfo").textContent=rows.length?
+    rows.filter(r=>r.seconds<60).length+" under a minute · "+rows.filter(r=>r.seconds>=3600).length+
+    " at least an hour. Matches use name and distance within 10 m. Verify before marking Held. Elevation is copied as displayed.":
+    "Import a private list to flag possible matches. Records without coordinates stay off the map.";
+  $("forgetRecords").disabled=$("reviewRecords").disabled=!rows.length;
+  $("recordRows").replaceChildren();
+  for(const r of rows){
+    const row=$("recordRows").insertRow();
+    for(const value of [r.name,r.km,r.elev,clock(r.seconds),(3600*r.km/r.seconds).toFixed(1),r.date])
+      row.insertCell().textContent=value;
+  }
+}
+function importKit(input){
+  const kit=checkedBackup({profile:input.profile,segments:[],records:input.records});
+  if(!kit.records?.length)throw Error("Missing record list.");
+  const existing=new Map((data.records||[]).map(r=>[r.name+"|"+r.km,r]));
+  for(const r of kit.records)existing.set(r.name+"|"+r.km,r);
+  const merged=checkedRecords([...existing.values()]);
+  if(!confirm("Merge "+kit.records.length+" records into your private list? Matching names and distances will be updated. Your segments stay unchanged."))return;
+  data.records=merged;
+  if(confirm("Also apply the included rider mass, height, power curve and bike? Existing bikes are retained. Cancel to import records only.")){
+    const bikes=p.bikes.slice(), bike=kit.profile.bikes[kit.profile.active];
+    let index=bikes.findIndex(b=>JSON.stringify(b)===JSON.stringify(bike));
+    if(index<0)index=bikes.push(bike)-1;
+    for(const key of Object.keys(p))delete p[key];
+    Object.assign(p,kit.profile,{bikes,active:index});
+  }
+  showRecords();$("personalList").open=true;persist();
+}
+$("recordImport").onclick=()=>$("file").click();
+$("forgetRecords").onclick=()=>{
+  if(!confirm("Clear the private record list? Segment statuses will stay unchanged."))return;
+  delete data.records;showRecords();persist();
+};
+$("reviewRecords").onclick=()=>{
+  showReal();$("requirement").value="Possible record";$("state").value="All";
+
+  $("terrainMode").selectedIndex=2;$("mode").value="Solo";$("corridor").value="radius";$("texture").selectedIndex=0;
+  $("refine").open=true;draw();$("count").scrollIntoView();
+};
+$("loadTrip").onclick=()=>$("driveFile").click();
+$("driveFile").onchange=async e=>{
+  try{
+    const file=e.target.files[0];if(!file)return;
+    if(file.size>10000000)throw Error("Choose a GPX file under 10 MB.");
+    drivePath=gpxCandidate(await file.text(),file.name).path;
+    $("corridor").options[3].disabled=false;$("corridor").value="custom";draw();
+  }catch(err){alert(err.message);}
+  finally{e.target.value="";}
+};
+for(const id of ["corridor","texture","widthKm"])$(id).onchange=()=>{
+  if(!$("widthKm").value||!$("widthKm").checkValidity())$("widthKm").value=20;
+  draw();
+};
+showRecords();
 function draw(){
   $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
@@ -43,10 +165,16 @@ function draw(){
   $("strategyBadge").textContent="· "+$("position").value+" · CdA "+current.bikes[p.active].cda+
     " · pair ≥ "+current.pair.minMinutes+" min";
   const options={query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
+  const line=tripLine(),width=+$("widthKm").value,texture=$("texture").selectedIndex;
+  const findRecord=recordIndex(data.records||[]);
+  const reviewing=!line&&options.requirement==="Possible record";
+  $("radius").disabled=!!line||reviewing;$("seeTrip").disabled=!line;
+  $("tripBadge").textContent="· "+originPlace().name+" · "+$("corridor").selectedOptions[0].text+(line?" ± "+width+" km":"")+" · "+$("texture").value;
   const candidates = filterRows((isDemo()?demo:data.segments)
-    .map((s,i)=>estimate({...s,i},current,group,selectedWind))
+    .map((s,i)=>estimate({...s,i,record:isDemo()?null:findRecord(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
+    .filter(s=>texture!==2||s.texture==="Smooth")
     .filter(s=>!group||(s.kom&&s.kom>=current.pair.minMinutes*60))
-    .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
+    .filter(s=>(line?s.gap<=width:reviewing||s.dist<=radius) && (surface==="All"||surface===s.surface)
       && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
     .filter(s=>!$("historyFilter").selectedIndex || $("historyFilter").selectedIndex===(s.pr||s.local?2:1))
     .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity)),options);
@@ -56,6 +184,8 @@ function draw(){
     s.terrain=terrainTag(s,grade,riders);
     return mode===2 || (s.terrain!=="Outside limits" && (mode===0 || s.terrain!=="Small field"));
   });
+  if(texture===1&&options.sort==="Reserve")rows.sort((a,b)=>
+    Number(a.reserve==null)-Number(b.reserve==null)||Number(b.texture==="Smooth")-Number(a.texture==="Smooth"));
   if(mode===0)rows.sort((a,b)=>Number(a.terrain==="Small field")-Number(b.terrain==="Small field"));
   $("terrainSummary").textContent="· "+$("terrainMode").value+" · "+(candidates.length-rows.length)+" hidden";
   $("filterBadge").textContent="· "+options.status+" · "+options.sort+(options.requirement==="All"?"":" · "+options.requirement)+(options.query?" · search active":"");
@@ -69,13 +199,15 @@ function draw(){
   $("winner").textContent=top?.name || (rows.length?"Review segment details":"No matching segments");
   $("detail").textContent=top ? "Beat "+clock(top.kom)+" with "+clock(top.kom-1)+" at "+(top.speed*3.6).toFixed(1)+" km/h" : "Add a segment or adjust the filters.";
   $("summary").textContent=top ? $("mode").selectedOptions[0].text+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available · "+top.source : "Set the KOM and surface to rank a segment.";
-  $("count").textContent=rows.length+" starts within "+radius+" km of North Loop";
+  const scale=line||reviewing?rows.reduce((n,s)=>Math.max(n,s.dist),1):radius;
+  $("count").textContent=reviewing?rows.length+" possible matches across all locations":rows.length+" starts within "+(line?width+" km of "+$("corridor").selectedOptions[0].text:radius+" km of "+originPlace().name);
   $("note").textContent=(isDemo()?"All demo locations and records are invented. ":"")+
     "Unranked entries need a surface and KOM, a target within your power curve and positive modeled power. Check the route before attempting.";
   $("radar").innerHTML='<g stroke="#79a89a" fill="none" opacity=".6"><circle r="99"/><circle r="66"/><circle r="33"/><path d="M-99 0H99M0 -99V99"/></g><text x="-5" y="-104" fill="white" font-size="12">N</text><circle r="4" fill="white"/>'+
-    rows.map(s=>'<circle cx="'+99*s.east/radius+'" cy="'+(-99*s.north/radius)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
-  document.querySelector("tbody").innerHTML=rows.map(s=>{
-    const label=escapeText(s.name)+(s.status?" · "+s.status:"");
+    rows.map(s=>'<circle cx="'+99*s.east/scale+'" cy="'+(-99*s.north/scale)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
+  $("rankRows").innerHTML=rows.map(s=>{
+    const label=escapeText(s.name)+(s.record?" · Possible record "+clock(s.record.seconds)+" ("+s.record.date+")":"")+
+      (s.gap==null?"":" · "+s.gap.toFixed(1)+" km off route")+(s.texture?" · "+s.texture:"")+(s.status?" · "+s.status:"");
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.outsideCurve?"Outside curve":s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
@@ -151,7 +283,7 @@ function showReal(){
   $("surface").value="All";
   $("duration").selectedIndex=0;
   $("historyFilter").selectedIndex=0;
-  $("radius").value=Math.ceil(Math.max(+$("radius").value,...data.segments.map(s=>offset(s.lat,s.lon).dist)));
+  if(!data.places?.length&&!tripLine())$("radius").value=Math.ceil(data.segments.reduce((d,s)=>Math.max(d,offset(s.lat,s.lon).dist),+$("radius").value));
 }
 function segment(i,seed){
   const s=data.segments[i]||seed||{surface:"Gravel",grade:0};
@@ -160,6 +292,7 @@ function segment(i,seed){
     field("lat","Start latitude",s.lat,-90,90)+field("lon","Start longitude",s.lon,-180,180)+
     field("kom","KOM · seconds or h:mm:ss",s.kom?clock(s.kom):"",null,null,true)+
     '<label>Surface<select name="surface">'+["Gravel","Road","Unknown"].map(v=>'<option '+(v===s.surface?"selected":"")+'>'+v+'</option>').join("")+'</select></label></div>'+
+    '<label>Gravel condition<select name="texture">'+["Unknown","Smooth","Mixed","Rough"].map(t=>'<option '+(s.texture===t?"selected":"")+'>'+t+'</option>').join("")+'</select></label>'+
     field("gain","Total ascent · m (optional)",s.gain,0,100000,true)+
     field("heading","Travel bearing · degrees (optional)",s.heading,0,360,true)+
     field("id","Strava segment ID or URL (optional)",s.id,null,null,true)+
@@ -181,16 +314,23 @@ function segment(i,seed){
   };
 }
 $("add").onclick=()=>segment();
-document.querySelector("tbody").onclick=e=>{if(e.target.dataset.edit!=null) segment(+e.target.dataset.edit);};
+$("rankRows").onclick=e=>{if(e.target.dataset.edit!=null) segment(+e.target.dataset.edit);};
 $("profile").onclick=()=>editRider(p);
 function editRider(draft){
   const times=draft.seconds||durations;
   const b=p.bikes[p.active];
+  const tires=b.tires||{width:35,tubeless:true};
   edit("Rider & bikes",'<p>Use measured values where available. Defaults are illustrative.</p>'+
     field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike</label><div class="grid">'+
     field("kg","Bike + cargo · kg",b.kg,1,100)+field("mass","Rider + kit · kg",draft.mass,20,300)+
     field("cda","Rider + bike CdA · m²",b.cda,.1,1.5)+field("crr","Gravel rolling coefficient",b.crr,.001,.1)+
     field("hoods","Hoods CdA · m²",b.hoods??.38,.1,1.5)+field("drops","Drops CdA · m²",b.drops??.33,.1,1.5)+
+    field("height","Height · cm (optional)",draft.height,80,250,true)+
+    field("tire","Tire model (optional)",tires.model,null,null,true)+
+    field("width","Tire width · mm",tires.width,15,150)+
+    field("front","Front PSI (optional)",tires.front,.1,250,true)+field("rear","Rear PSI (optional)",tires.rear,.1,250,true)+
+    '<label><input style="width:auto;display:inline" name="tubeless" type="checkbox" '+(tires.tubeless?"checked":"")+'> Tubeless</label>'+
+    '<p>Setup notes only. Set CdA and rolling resistance separately.</p>'+
     field("draft","Drag reduction while following · %",p.draft,0,60)+'</div><b>Best average power · W</b><p>Mark efforts with recovery stops as Interrupted. Auto keeps the source for unchanged watts and labels edits Manual.</p><div class="grid">'+
     times.map((t,i)=>'<div>'+field("w"+i,t<60?t+" sec":clock(t),draft.watts[i],1,3500)+
       '<select aria-label="Power source at '+t+' seconds" name="source'+i+'"><option value="">'+
@@ -199,8 +339,10 @@ function editRider(draft){
       const curve=times.map((_,i)=>+v["w"+i]);
       if(curve.some((w,i)=>i&&w>curve[i-1])) throw Error("Power should stay level or decrease with duration.");
       if(!v.name.trim()) throw Error("Enter a bike name.");
+      const setup=checkedTires({model:v.tire.trim(),width:+v.width,tubeless:!!v.tubeless,front:+v.front||null,rear:+v.rear||null});
+      if(v.height)p.height=+v.height;else delete p.height;
       if(v.newBike) p.active=p.bikes.length;
-      p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr,hoods:+v.hoods,drops:+v.drops};
+      p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr,hoods:+v.hoods,drops:+v.drops,tires:setup};
       p.mass=+v.mass;p.draft=+v.draft;
       p.sources=curve.map((w,i)=>{
         if(v["source"+i])return v["source"+i];
@@ -225,6 +367,7 @@ $("file").onchange=async e=>{
     }
     if(file.size>10000000) throw Error("Choose a JSON file under 10 MB.");
     const items=JSON.parse(await file.text());
+    if(items?.format==="scout-kit-1"){importKit(items);return;}
     if(Array.isArray(items?.localEfforts)){
       const updated=data.segments.slice();
       let count=0;
@@ -306,9 +449,11 @@ $("restoreFile").onchange=async e=>{
     const restored=checkedBackup(input);
     const ok=confirm("Replace your current bikes, rider settings and segments with "+restored.profile.bikes.length+" bikes and "+restored.segments.length+" segments? Save a backup first if needed.");
     if(!ok)return;
-    delete p.sources;delete p.seconds;delete p.curveName;
+    delete p.height;delete p.sources;delete p.seconds;delete p.curveName;
     Object.assign(p,restored.profile);
-    data.segments=restored.segments;
+    data.places=restored.places;data.base=restored.base;$("corridor").value="radius";
+    refreshBase();document.dispatchEvent(new Event("basechange"));
+    data.segments=restored.segments;data.records=restored.records;showRecords();
     $("storageStatus").hidden=true;
     showReal();persist();
   }catch(err){alert(err.message);}

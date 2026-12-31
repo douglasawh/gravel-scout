@@ -2,7 +2,7 @@
 (()=>{
   const panel=$("analysis");
   $("closeAnalysis").onclick=()=>panel.close();
-  document.querySelector("tbody").addEventListener("click",e=>{
+  $("rankRows").addEventListener("click",e=>{
     if(e.target.dataset.analyze==null)return;
     const s=visible.find(row=>row.i===+e.target.dataset.analyze);
     if(!s||s.reserve==null)return;
@@ -47,7 +47,7 @@
   });
   $("csv").onclick=()=>{
     const csv=rankCSV(visible,{collection:isDemo()?"Fictional demo":"My segments",bike:p.bikes[p.active].name,
-      attempt:$("mode").value,draft:p.draft,position:$("position").value,minMinutes:+$("minMinutes").value,crr:activeProfile().bikes[p.active].crr,percent:+$("readiness").value,wind:$("windBadge").textContent.slice(2)});
+      start:originPlace().name,attempt:$("mode").value,draft:p.draft,position:$("position").value,minMinutes:+$("minMinutes").value,crr:activeProfile().bikes[p.active].crr,percent:+$("readiness").value,wind:$("windBadge").textContent.slice(2)});
     const link=document.createElement("a");
     link.download=isDemo()?"fictional-ranking.csv":"gravel-ranking.csv";
     link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));

@@ -19,9 +19,9 @@ function capacity(t, watts, durations = defaultDurations) {
   return watts[i-1]*(1-f)+watts[i]*f;
 }
 
-// Local east/north offsets in km for a north-up plot centered on Minneapolis.
-function offset(lat, lon) {
-  const rad = Math.PI/180, a = 44.986*rad, b = lat*rad, dl = (lon+93.276)*rad;
+// Local east/north offsets in km for a north-up plot centered on the selected start.
+function offset(lat, lon, origin={lat:44.986,lon:-93.276}) {
+  const rad = Math.PI/180, a = origin.lat*rad, b = lat*rad, dl = (lon-origin.lon)*rad;
   const y = Math.sin(dl)*Math.cos(b);
   const x = Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(dl);
   const bearing = Math.atan2(y,x);
@@ -48,7 +48,7 @@ function powerSource(t,profile){
 }
 
 function estimate(s, profile, group, wind=null, record=s.kom) {
-  const base = {...s,...offset(s.lat,s.lon),reserve:null};
+  const base = {...s,...offset(s.lat,s.lon,profile.origin),reserve:null};
   if (!s.kom || s.surface==="Unknown") return base;
   const t = s.kom-1, available = capacity(t,profile.watts,profile.seconds);
   if (!available) return {...base,outsideCurve:true};
@@ -89,6 +89,7 @@ function validate(s) {
   if(typeof s.checked==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.checked))result.checked=s.checked;
   if(range(s.gain,0,100000))result.gain=s.gain;
   if(range(s.ramp,0,1000))result.ramp=s.ramp;
+  if(s.surface==="Gravel"&&["Smooth","Mixed","Rough"].includes(s.texture))result.texture=s.texture;
   if(s.local){
     const {seconds,count,watts}=s.local;
     if(!Number.isSafeInteger(seconds)||seconds<5||!Number.isSafeInteger(count)||count<1||

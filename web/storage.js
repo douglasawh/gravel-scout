@@ -1,6 +1,13 @@
 "use strict";
 const backupModel = typeof module!=="undefined" ? require("./model") : {validate,durations};
 
+const validateRecords=typeof module!=="undefined"?require("./trips").checkedRecords:checkedRecords;
+function checkedTires(t){
+  if(!t||typeof t.model!=="string"||t.model.length>180||typeof t.tubeless!=="boolean"||
+    !Number.isFinite(t.width)||t.width<15||t.width>150||
+    [t.front,t.rear].some(x=>x!==null&&(!Number.isFinite(x)||x<=0||x>250)))throw Error("Invalid tire settings.");
+  return {model:t.model,width:t.width,tubeless:t.tubeless,front:t.front,rear:t.rear};
+}
 function checkedBackup(input){
   const p=input?.profile;
   const valid=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
@@ -20,6 +27,7 @@ function checkedBackup(input){
       if(!valid(b[key],.1,1.5))throw Error("Invalid position CdA.");
       bike[key]=b[key];
     }
+    if(b.tires!=null)bike.tires=checkedTires(b.tires);
     return bike;
   });
   const segments=input.segments.map(backupModel.validate);
@@ -33,7 +41,19 @@ function checkedBackup(input){
        !p.sources.every(v=>["Imported","Estimated","Manual","Example","Unverified","Observed","Interrupted"].includes(v)))throw Error("Invalid curve labels.");
     profile.sources=p.sources.slice();
   }
-  return {profile,segments};
+  if(p.height!=null){
+    if(!valid(p.height,80,250))throw Error("Invalid height.");
+    profile.height=p.height;
+  }
+  const result={profile,segments};
+  if(input.records!=null)result.records=validateRecords(input.records);
+  if(input.places!=null){
+    const check=typeof module!=="undefined"?require("./trips").checkedPlaces:checkedPlaces;
+    result.places=check(input.places);
+    if(!Number.isInteger(input.base)||input.base<0||input.base>result.places.length)throw Error("Invalid starting point.");
+    result.base=input.base;
+  }
+  return result;
 }
 function readData(){
   try{

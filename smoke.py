@@ -73,8 +73,9 @@ with sync_playwright() as api:
                   wind_speed_10m=[12]*29, wind_direction_10m=[180]*29,
                   temperature_2m=[8]*29, wind_gusts_10m=[20]*29,
                   precipitation=[1]*29)
-    page.route("https://api.open-meteo.com/**",lambda r:r.fulfill(json={"hourly":hourly},headers={"Access-Control-Allow-Origin":"*"}))
+    page.route("https://api.open-meteo.com/**",lambda r:r.fulfill(json={"hourly":hourly,"timezone":"Europe/Paris"},headers={"Access-Control-Allow-Origin":"*"}))
     page.click("#forecast")
+    page.get_by_text("Europe/Paris",exact=False).first.wait_for()
     page.get_by_text("24.0 mm",exact=False).first.wait_for()
     page.click("#windows summary")
     page.fill("#firstHour","0")
@@ -159,8 +160,46 @@ with sync_playwright() as api:
     page.click("#terrain summary")
     page.select_option("#collection","demo")
     page.select_option("#terrainMode","Flat only")
-    assert "Old mill grade" not in page.locator("tbody").first.inner_text()
+    assert "Old mill grade" not in page.locator("#rankRows").inner_text()
     page.set_viewport_size({"width": 390, "height": 850})
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    assert not errors, errors
+    page.click("#travel summary")
+    page.route("https://geocoding-api.open-meteo.com/**",lambda r:r.fulfill(
+        json={"results":[dict(name="Trailhead",latitude=40,longitude=-104)]},
+        headers={"Access-Control-Allow-Origin":"*"}))
+    page.fill("#city","Trailhead")
+    page.click("#citySearch")
+    page.click("#cityResults button")
+    assert page.inner_text("#baseName")=="Trailhead"
+    assert "--lat 40.00000" in page.inner_text("#baseCommand")
+    assert page.is_disabled("#hour")
+    page.reload()
+    assert page.inner_text("#baseName")=="Trailhead"
+    page.click("#travel summary")
+    page.select_option("#base","0")
+    sample=dict(name="Test route",km=5,lat=47.75,lon=-90.33,grade=0,surface="Gravel",texture="Smooth",kom=600)
+    upload([sample,dict(sample,name="Western route",lat=46,lon=-95.8)])
+    page.select_option("#corridor","shore")
+    assert page.is_disabled("#radius")
+    assert "Test route" in page.inner_text("#rankRows")
+    assert "Western route" not in page.inner_text("#rankRows")
+    page.select_option("#corridor","duluth")
+    assert "Test route" not in page.inner_text("#rankRows")
+    page.set_input_files("#driveFile",{"name":"drive.gpx","mimeType":"application/gpx+xml",
+        "buffer":b'<gpx><rte><rtept lat="45" lon="-95.8"/><rtept lat="47" lon="-95.8"/></rte></gpx>'})
+    page.wait_for_function("document.querySelector('#corridor').value==='custom'")
+    assert "Western route" in page.inner_text("#rankRows")
+    page.click("#seeTrip")
+    page.select_option("#texture","Smooth only")
+    assert page.locator("#rankRows tr").count()==1
+    page.on("dialog",lambda d:d.accept())
+    upload({"format":"scout-kit-1","profile":private["profile"],
+            "records":[dict(name="Test route",km=5,elev=1,date="2025-01-01",seconds=605)]})
+    page.click("#reviewRecords")
+    assert page.locator("#rankRows tr").count()==1
+    assert "Possible record" in page.inner_text("#rankRows")
+    assert "Held" not in page.inner_text("#rankRows")
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert not errors, errors
     print("Browser checks passed")

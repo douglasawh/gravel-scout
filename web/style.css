@@ -1,4 +1,11 @@
 *{box-sizing:border-box}
+.recordScroll{max-height:360px;overflow:auto;margin-top:12px}
+.recordScroll th{position:sticky;top:0;background:#f6f6ef}
+#travel code{display:block;overflow-wrap:anywhere}
+#cityResults button{margin:3px}
+#baseName{max-width:42%;overflow-wrap:anywhere}
+#travel label{min-width:0;max-width:100%}
+#personalList button{margin-bottom:5px}
 body{margin:0;background:#f6f6ef;color:#16342e;font:15px/1.5 system-ui,sans-serif}
 main,header div{width:min(1160px,92%);margin:auto}
 header,.hero{background:#103c34;color:white}

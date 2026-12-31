@@ -164,3 +164,26 @@ const endurance=checkedBackup({profile:{...defaults,seconds:[5,18000,21600,28800
 assert.equal(estimate({...s,kom:28801},endurance,false).available,160);
 assert.equal(estimate({...s,kom:28802},endurance,false).reserve,null);
 assert.equal(capacity(19500,endurance.watts,endurance.seconds),180);
+
+const {tripGap,duluthLine,shoreLine,checkedRecords,recordIndex,checkedPlaces}=require("./web/trips");
+assert.ok(tripGap(47.75,-90.33,shoreLine)<.1);
+assert.ok(tripGap(47.75,-90.33,duluthLine)>100);
+assert.ok(tripGap(46,-95.8,shoreLine)>150);
+assert.ok(tripGap(45.5,-93,[[45,-93],[45,-93],[46,-93]])<.001);
+assert.ok(tripGap(46.5,-93,[[45,-93],[46,-93]])>55);
+const travelStart={lat:40,lon:-104,name:"Trailhead"};
+assert.equal(estimate({...s,...travelStart},{...defaults,origin:travelStart},false).dist,0);
+assert.throws(()=>checkedPlaces([{...travelStart,lat:95}]));
+assert.throws(()=>checkedBackup({...backup,places:[travelStart],base:2}));
+const record={name:"Test",km:1.01,elev:4,date:"2024-02-29",seconds:99};
+assert.throws(()=>checkedRecords([{...record,date:"2023-02-29"}]));
+assert.equal(recordIndex([record])({...s,name:"  TEST "}),record);
+assert.equal(recordIndex([record])({...s,km:.95}),null);
+assert.equal(recordIndex([record,record])(s),null);
+const kitBackup={...backup,base:1,places:[travelStart],records:[record]};
+assert.deepEqual(checkedBackup(kitBackup),kitBackup);
+const tireBike={...defaults.bikes[0],tires:{model:"Example",width:35,tubeless:true,front:null,rear:32}};
+assert.deepEqual(checkedBackup({...backup,profile:{...defaults,bikes:[tireBike]}}).profile.bikes[0],tireBike);
+assert.equal(validate({...s,texture:"Smooth"}).texture,"Smooth");
+assert.equal(validate({...s,texture:"Smooth",surface:"Road"}).texture,undefined);
+console.log("Travel, private records and tire checks passed");
