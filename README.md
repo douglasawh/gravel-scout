@@ -116,3 +116,16 @@ Load a single connected OSM road layer including node IDs (use **out body geom**
 The planner uses directed shortest paths over shared OSM node IDs and searches all remaining effort orders with cost pruning. It does not assume that crossing roads meet. Each effort endpoint must be within 30 m of an eligible node. Endpoint gaps are excluded from distance totals and are not filled with fictitious road links. Snapping can pick a parallel road. An offline extract is usually needed for long rides.
 
 Transfers consider tracks, cycleways, residential, living streets, unclassified, tertiary and some service roads and paths. Explicit one-way directions, bicycle exceptions and roundabouts affect transfers. The filter omits some access restrictions, driveway and parking aisle service roads, ambiguous conditional routes and several major road classes from the network. Efforts themselves retain their supplied direction and geometry. A draft does not certify access, turn legality, safety, surface, navigation continuity or suitability for racing. Inspect the entire draft in a routing tool before riding. Some GPX readers bridge track gaps.
+
+## Additional imports
+
+**Import JSON / GPX** can open a single continuous GPX track segment or route up to 20,000 points and 10 MB. The preview derives distance from coordinates and approximate grade from endpoint elevations, when available. Confirm these against the actual segment. Multiple tracks are rejected to prevent accidental straight links between disconnected efforts. A ride draft containing multiple efforts is deliberately not one segment.
+
+The Strava helper also supports a segment ID or URL and one page of starred segments per call. With the token set as above, use
+
+```bash
+STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --segment 123456 > detail.json
+STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --starred --page 1 > starred.json
+```
+
+Replace the example ID. Rows flagged private, hazardous or non-Ride are skipped. Details can include personal-best seconds, number of riders and a trace when provided. A matching ID import can fill a missing trace or refresh PR and rider count without overwriting the locally recorded KOM or surface. Exports may contain personal statistics and locations. Never commit them. A successful import does not establish that a course is safe or open.

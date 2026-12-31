@@ -49,7 +49,7 @@ function draw(){
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action='<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
-    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%'+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
+    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%'+(s.pr?' · PR '+clock(s.pr):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
       [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
 }
@@ -121,6 +121,10 @@ $("file").onchange=async e=>{
   try {
     const file=e.target.files[0];
     if(!file) return;
+    if(/\.gpx$/i.test(file.name)){
+      if(file.size>10000000) throw Error("Choose a GPX file under 10 MB.");
+      segment(undefined,gpxCandidate(await file.text(),file.name));return;
+    }
     if(file.size>2000000) throw Error("Choose a JSON file under 2 MB.");
     const items=JSON.parse(await file.text());
     if(items?.wattsBySecond){
@@ -139,7 +143,17 @@ $("file").onchange=async e=>{
     if(!Array.isArray(items)||!items.length) throw Error("Expected a nonempty segment array.");
     const key=s=>s.id||JSON.stringify(s);
     const known=new Map(data.segments.map(s=>[key(s),s]));
-    for(const s of items.map(validate)) if(!known.has(key(s))) known.set(key(s),s);
+    for(const s of items.map(validate)){
+      const prior=known.get(key(s));
+      if(!prior) known.set(key(s),s);
+      else {
+        const combined={...prior};
+        if(!prior.path && s.path) combined.path=s.path;
+        if(s.pr) combined.pr=s.pr;
+        if(s.athletes) combined.athletes=s.athletes;
+        known.set(key(s),validate(combined));
+      }
+    }
     data.segments=[...known.values()];
     showReal();persist();
   } catch(err){alert(err.message);}

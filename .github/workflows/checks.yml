@@ -11,7 +11,22 @@ jobs:
         with:
           persist-credentials: false
       - run: node test.js
-      - run: python3 -m unittest
       - run: python3 -m pip install playwright fitdecode
+      - run: python3 -m unittest -v
       - run: python3 -m playwright install --with-deps chromium
       - run: python3 smoke.py
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke test with Podman
+        run: |
+          podman build -t localhost/gravel-scout .
+          podman run -d --name scout -p 127.0.0.1:8080:8080 localhost/gravel-scout
+          trap 'podman rm -f scout' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/ | grep -q 'Gravel Scout'
+          curl -fsS http://127.0.0.1:8080/map.js | cmp web/map.js -
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/discover.py)" = 404

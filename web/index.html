@@ -60,8 +60,8 @@
 
 <p>Tiles send the viewed area to OpenStreetMap. Load visible roads sends a rounded bounding box to Overpass. Both are optional. Confirm access, surface, traffic and trail rules independently. Gray roads have no recognized surface.</p>
 </details>
-<nav><strong id="count"></strong><div><button id="upload">Import JSON</button> <button id="save">Export segments</button></div></nav>
-<input hidden type="file" id="file" accept=".json">
+<nav><strong id="count"></strong><div><button id="upload">Import JSON / GPX</button> <button id="save">Export segments</button></div></nav>
+<input hidden type="file" id="file" accept=".json,.gpx">
 <div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th>KOM</th><th>Target pace</th><th>Solo</th><th>Group</th><th>Available</th><th>Reserve ↓</th><th></th></tr></thead><tbody></tbody></table></div>
 <p id="note"></p>
 <details><summary>How are segments ranked?</summary>
@@ -71,6 +71,6 @@
 <footer>Gravel Scout &nbsp; / &nbsp; Local browser storage · Export your segments before clearing site data.</footer>
 </main>
 <dialog><form><h2 id="title"></h2><div id="fields"></div><nav><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></nav></form></dialog>
-<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
 </html>

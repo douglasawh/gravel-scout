@@ -11,6 +11,10 @@ with sync_playwright() as api:
     page.set_default_timeout(2500)
     page.goto(Path("web/index.html").resolve().as_uri())
     assert page.locator("tbody tr").count() == 6
+    page.set_input_files("#file", {"name":"sample.gpx","mimeType":"application/gpx+xml",
+        "buffer":b'<gpx><trk><name>Sample</name><trkseg><trkpt lat="45" lon="-93"><ele>12</ele></trkpt><trkpt lat="45.01" lon="-93"><ele>22</ele></trkpt></trkseg></trk></gpx>'})
+    assert page.input_value("[name=grade]") == "0.9"
+    page.click("#cancel")
     before = page.inner_text("#summary")
     page.select_option("#mode", "Solo")
     assert page.inner_text("#summary") != before

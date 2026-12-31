@@ -19,3 +19,40 @@ class Tools(unittest.TestCase):
     def test_pause(self):
         self.assertNotIn(5, peaks((t, 300) for t in [1, 2, 3, 5, 6, 7]))
         self.assertNotIn(5, peaks(enumerate([100, 200, None, 400, 500, 600])))
+
+    def test_single_and_starred(self):
+        from argparse import Namespace
+        from discover import endpoint, ROOT
+        row = dict(name="Test", start_latlng=[45, -93], average_grade=1, id=42, distance=100,
+                   map={"polyline":"abc"}, athlete_segment_stats={"pr_elapsed_time":20})
+        items = list(candidates([row, dict(row, private=True), dict(row, hazardous=True), dict(row, activity_type="Run")]))
+        self.assertEqual(items, list(candidates(row)))
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["pr"], 20)
+        self.assertEqual(items[0]["points"], "abc")
+        self.assertEqual(endpoint(Namespace(segment="https://www.strava.com/segments/42")), ROOT+"/42")
+        with self.assertRaises(ValueError):
+            endpoint(Namespace(segment="https://example.com/42"))
+        self.assertIn("page=2",endpoint(Namespace(segment=None,starred=True,page=2)))
+
+    def test_binary_fit(self):
+        import importlib.util
+        if not importlib.util.find_spec("fitdecode"):
+            self.skipTest("install fitdecode for binary FIT test")
+        import struct
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from power import records
+        # Little-endian global record message (20) with timestamp and watts.
+        definition=bytes([64,0,0,20,0,2,253,4,134,7,2,132])
+        payload=definition+b"".join(struct.pack("<BIH",0,1000000000+i,200+i) for i in range(5))
+        body=struct.pack("<BBHI4s",12,16,100,len(payload),b".FIT")+payload
+        crc=0
+        for value in body:
+            crc ^= value
+            for _ in range(8):
+                crc=(crc>>1)^(0xA001 if crc&1 else 0)
+        with TemporaryDirectory() as directory:
+            path=Path(directory)/"synthetic.fit"
+            path.write_bytes(body+struct.pack("<H",crc))
+            self.assertEqual(peaks(records(path)),{1:204,5:202})

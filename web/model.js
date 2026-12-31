@@ -56,6 +56,9 @@ function validate(s) {
   }
   const {name,km,lat,lon,grade,surface,kom,id}=s;
   const result={name,km,lat,lon,grade,surface,kom,id:id?String(id):null};
+  for(const key of ["pr","athletes"]){
+    if(Number.isSafeInteger(s[key])&&s[key]>0) result[key]=s[key];
+  }
   if(s.heading!=null){
     if(!range(s.heading,0,360)) throw Error("Check heading in degrees.");
     result.heading=s.heading;

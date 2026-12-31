@@ -1,23 +1,56 @@
-"""Export one Strava Explore response as unverified Gravel Scout candidates."""
+"""Fetch public cycling candidates in one read-only Strava API request."""
 import argparse
 import json
 import math
 import os
+import re
 import sys
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+ROOT = "https://www.strava.com/api/v3/segments"
+
 
 def candidates(payload):
-    for row in payload["segments"]:
+    rows = payload if isinstance(payload, list) else payload.get("segments", [payload])
+    for row in rows:
+        if row.get("private") or row.get("hazardous") or row.get("activity_type", "Ride") != "Ride":
+            continue
         lat, lon = row["start_latlng"]
+        grade = row["avg_grade"] if "avg_grade" in row else row["average_grade"]
         item = dict(id=str(row["id"]), name=row["name"], lat=lat, lon=lon,
-                   km=round(row["distance"] / 1000, 5), grade=row["avg_grade"],
-                   surface="Unknown", kom=None)
-        if row.get("points"):
-            item["points"] = row["points"]
+                    km=round(row["distance"] / 1000, 5), grade=grade,
+                    surface="Unknown", kom=None)
+        polyline = row.get("points") or (row.get("map") or {}).get("polyline")
+        if polyline:
+            item["points"] = polyline
+        stats = row.get("athlete_segment_stats") or {}
+        if stats.get("pr_elapsed_time"):
+            item["pr"] = stats["pr_elapsed_time"]
+        if row.get("athlete_count"):
+            item["athletes"] = row["athlete_count"]
         yield item
+
+
+def endpoint(args):
+    if args.segment:
+        match = re.fullmatch(r"(?:https://(?:www\.)?strava\.com/segments/)?([1-9][0-9]{0,15})/?", args.segment)
+        if not match:
+            raise ValueError("Supply a numeric ID or a Strava segment URL.")
+        return ROOT + "/" + match[1]
+    if args.starred:
+        if args.page < 1:
+            raise ValueError("Page numbers start at 1.")
+        return ROOT + "/starred?" + urlencode({"page": args.page, "per_page": 100})
+    if not (-85 <= args.lat <= 85 and -180 <= args.lon <= 180 and 0 < args.km <= 200):
+        raise ValueError("Check center coordinates and half-width (0–200 km).")
+    dy = args.km / 111.2
+    dx = dy / math.cos(math.radians(args.lat))
+    bounds = [args.lat-dy, args.lon-dx, args.lat+dy, args.lon+dx]
+    if abs(args.lon)+dx > 180:
+        raise ValueError("Select a box that stays on one side of the antimeridian.")
+    return ROOT + "/explore?" + urlencode(dict(bounds=",".join(map(str, bounds)), activity_type="riding"))
 
 
 def main():
@@ -25,21 +58,16 @@ def main():
     parser.add_argument("--lat", type=float, default=44.986)
     parser.add_argument("--lon", type=float, default=-93.276)
     parser.add_argument("--km", type=float, default=40, help="half-width of search box")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--segment", help="numeric ID or URL for one segment")
+    group.add_argument("--starred", action="store_true", help="one page of starred segments")
+    parser.add_argument("--page", type=int, default=1, help="page for --starred")
     args = parser.parse_args()
-    if not (-85 <= args.lat <= 85 and -180 <= args.lon <= 180 and 0 < args.km <= 200):
-        parser.error("Check center coordinates and half-width (0–200 km).")
     token = os.getenv("STRAVA_ACCESS_TOKEN")
     if not token:
         parser.error("Set STRAVA_ACCESS_TOKEN in the environment.")
-    dy = args.km / 111.2
-    dx = dy / math.cos(math.radians(args.lat))
-    bounds = [args.lat-dy, args.lon-dx, args.lat+dy, args.lon+dx]
-    if abs(args.lon)+dx > 180:
-        parser.error("Select a box that stays on one side of the antimeridian.")
-    query = urlencode(dict(bounds=",".join(map(str, bounds)), activity_type="riding"))
-    request = Request("https://www.strava.com/api/v3/segments/explore?" + query,
-                      headers={"Authorization": "Bearer " + token})
     try:
+        request = Request(endpoint(args), headers={"Authorization": "Bearer " + token})
         with urlopen(request, timeout=20) as response:
             rows = list(candidates(json.load(response)))
     except HTTPError as exc:
@@ -47,7 +75,7 @@ def main():
     except (OSError, ValueError, KeyError, TypeError) as exc:
         sys.exit(f"Cannot load Strava segments: {exc}")
     if not rows:
-        sys.exit("No segments returned for this area.")
+        sys.exit("No eligible cycling segments returned.")
     print(json.dumps(rows, indent=2))
 
 
