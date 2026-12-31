@@ -76,25 +76,7 @@ $("deleteBase").onclick=()=>{
   data.places.splice(data.base-1,1);changeBase(0);
 };
 $("saveBase").onclick=()=>saveBase({name:$("placeName").value,lat:$("placeLat").valueAsNumber,lon:$("placeLon").valueAsNumber});
-$("citySearch").onclick=async()=>{
-  const name=$("city").value.trim(),box=$("cityResults");
-  if(name.length<2){box.textContent="Enter a city or postal code.";return;}
-  $("citySearch").disabled=true;box.textContent="Looking up…";
-  try{
-    const response=await fetch("https://geocoding-api.open-meteo.com/v1/search?"+new URLSearchParams({name,count:8}),{signal:AbortSignal.timeout(10000)});
-    if(!response.ok)throw Error();
-    const hits=(await response.json()).results||[];
-    box.replaceChildren();
-    for(const hit of hits){
-      const entry={name:[hit.name,hit.admin1,hit.country].filter(Boolean).join(", ").slice(0,120),lat:hit.latitude,lon:hit.longitude};
-      const button=document.createElement("button");button.textContent=entry.name;
-      button.onclick=()=>saveBase(entry);box.append(button);
-    }
-    if(!hits.length)box.textContent="No matches. Try a nearby city or enter coordinates.";
-  }catch{box.textContent="Lookup unavailable. Enter coordinates or use the map.";}
-  finally{$("citySearch").disabled=false;}
-};
-$("city").onkeydown=e=>{if(e.key==="Enter")$("citySearch").click();};
+bindPlaceSearch($("city"),$("citySearch"),$("cityResults"),saveBase);
 refreshBase();
 function tripLine(){
   return {duluth:duluthLine,shore:shoreLine,custom:drivePath}[$("corridor").value]||null;

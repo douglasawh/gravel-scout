@@ -14,7 +14,24 @@
 <label>Reference · m:ss/km<input id="reference" value="5:00" maxlength="5" required></label>
 <label class="inline"><input type="checkbox" id="samples" checked> Show example routes</label>
 </nav>
-<p>Choose a public area in Japan or a starting point saved in Cycling. Examples are approximate and have no verified course records. Check access and route details locally.</p>
+<details id="runTravel">
+<summary>Find a starting point</summary>
+<nav class="controls">
+<label>City or postal code<input id="runCity" type="search" maxlength="100"></label>
+<button id="runSearch">Look up city</button>
+</nav>
+<p>Lookup sends your search text to Open-Meteo (GeoNames). Pick a result or add coordinates offline.</p>
+<div id="runResults" role="status"></div>
+<nav class="controls">
+<label>Place name<input id="runPlace" maxlength="120"></label>
+<label>Latitude<input id="runLat" type="number" step="any"></label>
+<label>Longitude<input id="runLon" type="number" step="any"></label>
+<button id="runAddBase">Save start</button>
+<button id="runForget">Forget running start</button>
+</nav>
+<p>Running remembers your selection here. Starts saved in Cycling are also available. Manage those on the cycling page.</p>
+</details>
+<p>Example routes in Japan are approximate and have no verified course records. Check access and route details locally.</p>
 <details id="editor"><summary>Add or edit a running target</summary>
 <form id="runForm">
 <div class="grid">

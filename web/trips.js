@@ -95,3 +95,25 @@ function placementLabel(r,kom){
     recordGap(r.seconds,kom);
 }
 if(typeof module!=="undefined")Object.assign(module.exports,{checkedPlacements,parsePlacements,placementIndex,placementLabel,recordGap});
+
+function bindPlaceSearch(input,search,box,choose){
+  search.onclick=async()=>{
+    const name=input.value.trim();
+    if(name.length<2){box.textContent="Enter a city or postal code.";return;}
+    search.disabled=true;box.textContent="Looking up…";
+    try{
+      const response=await fetch("https://geocoding-api.open-meteo.com/v1/search?"+new URLSearchParams({name,count:8}),{signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw Error();
+      const hits=(await response.json()).results||[];
+      box.replaceChildren();
+      for(const hit of hits){
+        const entry={name:[hit.name,hit.admin1,hit.country].filter(Boolean).join(", ").slice(0,120),lat:hit.latitude,lon:hit.longitude};
+        const button=document.createElement("button");button.textContent=entry.name;
+        button.onclick=()=>choose(entry);box.append(button);
+      }
+      if(!hits.length)box.textContent="No matches. Try a nearby city or enter coordinates.";
+    }catch{box.textContent="Lookup unavailable. Enter coordinates instead.";}
+    finally{search.disabled=false;}
+  };
+  input.onkeydown=e=>{if(e.key==="Enter")search.click();};
+}

@@ -3,11 +3,18 @@
   const get=id=>document.getElementById(id), form=get("runForm"), key="gravel-runs-v1";
   const time=t=>t?[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,"0")).join(":").replace(/^00:/,""):"—";
   let findRun=()=>null;
-  const bases=[...japanBases,northLoop];
+  const travelKey="gravel-run-starts-v1";
+  let cyclingStarts=[northLoop],cyclingOrigin=northLoop,personal=[],selected,bases;
+  try{
+    const travel=JSON.parse(localStorage.getItem(travelKey)||"{}");
+    personal=checkedPlaces(travel.places||[]);
+    selected=travel.selected;
+  }catch{ /* Ignore an invalid preference without affecting runs. */ }
   let saved=[],editing=null;
   try{
     const cycling=JSON.parse(localStorage.getItem("gravel-v1")||"{}");
-    bases.push(...checkedPlaces(cycling.places||[]));
+    cyclingStarts.push(...checkedPlaces(cycling.places||[]));
+    cyclingOrigin=cyclingStarts[cycling.base]||northLoop;
     findRun=placementIndex(checkedPlacements(cycling.placements||[]),"Run");
   }catch{ /* Cycling storage is optional and read-only here. */ }
   try{
@@ -18,8 +25,41 @@
     get("runSummary").textContent="Check browser storage. No saved runs were changed.";
     return;
   }
-  bases.forEach((b,i)=>get("runBase").add(new Option(b.name,i)));
-  const origin=()=>bases[+get("runBase").value];
+  const picker=get("runBase"),origin=()=>bases[+picker.value];
+  const identity=b=>JSON.stringify([b.lat,b.lon]);
+  function refreshStarts(id){
+    bases=runStarts(cyclingStarts,personal);
+    picker.replaceChildren(...bases.map((b,i)=>new Option(b.name,i)));
+    picker.value=String(bases.findIndex(b=>identity(b)===id));
+    if(picker.selectedIndex<0)picker.value=String(bases.findIndex(b=>identity(b)===identity(cyclingOrigin)));
+    get("runForget").disabled=!personal.includes(origin());
+  }
+  function changeStart(id){
+    refreshStarts(id);
+    get("runResults").replaceChildren();
+    try{
+      localStorage.setItem(travelKey,JSON.stringify({places:personal,selected:identity(origin())}));
+    }catch{get("runResults").textContent="Could not save starting points. Selection applies to this page only.";}
+    drawRuns();
+  }
+  function addStart(raw){
+    try{
+      const [place]=checkedPlaces([raw]),id=identity(place);
+      if(!bases.some(b=>identity(b)===id))personal=checkedPlaces([...personal,place]);
+      changeStart(id);
+    }catch(err){get("runResults").textContent=err.message;}
+  }
+  refreshStarts(selected);
+  picker.onchange=()=>changeStart(identity(origin()));
+  bindPlaceSearch(get("runCity"),get("runSearch"),get("runResults"),addStart);
+  get("runAddBase").onclick=()=>addStart({name:get("runPlace").value,
+    lat:get("runLat").valueAsNumber,lon:get("runLon").valueAsNumber});
+  get("runForget").onclick=()=>{
+    const current=origin();
+    if(!personal.includes(current)||!confirm("Forget this starting point? Saved runs will stay."))return;
+    personal=personal.filter(b=>b!==current);
+    changeStart(identity(cyclingOrigin));
+  };
   function closeEditor(){
     editing=null;form.reset();get("editor").open=false;
   }
@@ -92,6 +132,6 @@
     }catch(err){alert(err.message);}
     finally{e.target.value="";}
   };
-  for(const id of ["runBase","unit","samples","runRadius","reference"])get(id).oninput=drawRuns;
+  for(const id of ["unit","samples","runRadius","reference"])get(id).oninput=drawRuns;
   drawRuns();
 })();

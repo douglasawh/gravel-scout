@@ -86,3 +86,15 @@ function checkedRuns(rows){
   });
 }
 if(typeof module!=="undefined")Object.assign(module.exports,{parseReference,checkedRuns});
+
+// Cycling owns its own starts. Keep those first when coordinates coincide.
+function runStarts(cycling,personal){
+  const seen=new Set();
+  return [...cycling,...personal,...japanBases].filter(b=>{
+    const key=JSON.stringify([b.lat,b.lon]);
+    if(seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
+}
+if(typeof module!=="undefined")module.exports.runStarts=runStarts;

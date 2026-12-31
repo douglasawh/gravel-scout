@@ -349,3 +349,19 @@ assert.deepEqual(qBackup.segments[0],dual);
 assert.throws(()=>validate({...dual,qom:-1}));
 assert.throws(()=>validate({...dual,qom:"1:02"}));
 console.log("KOM / QOM selection and independent refresh checks passed");
+
+const {runStarts}=require("./web/running");
+const travelCities=[
+  {name:"Charlotte",lat:35.2271,lon:-80.8431},
+  {name:"Paris",lat:48.8566,lon:2.3522},
+  {name:"London",lat:51.5074,lon:-0.1278}
+];
+const choices=runStarts([travelCities[0]],[{...travelCities[0],name:"Duplicate"},...travelCities.slice(1)]);
+assert.equal(choices.length,3+japanBases.length);
+assert.deepEqual(choices.slice(0,3),travelCities);
+for(const city of travelCities){
+  const run={name:"Example",km:5,grade:0,lat:city.lat+.01,lon:city.lon,kom:1501};
+  assert.ok(estimateRun(run,city,300).dist<2);
+  assert.ok(estimateRun(run,japanBases[0],300).dist>15);
+}
+console.log("Travel starting point checks passed");
