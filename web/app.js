@@ -126,6 +126,7 @@ function importKit(input){
     const bikes=p.bikes.slice(), bike=kit.profile.bikes[kit.profile.active];
     let index=bikes.findIndex(b=>JSON.stringify(b)===JSON.stringify(bike));
     if(index<0)index=bikes.push(bike)-1;
+    if(!kit.profile.cp&&p.cp)kit.profile.cp=p.cp;
     for(const key of Object.keys(p))delete p[key];
     Object.assign(p,kit.profile,{bikes,active:index});
   }
@@ -325,11 +326,15 @@ function segment(i,seed){
 $("add").onclick=()=>segment();
 $("rankRows").onclick=e=>{if(e.target.dataset.edit!=null) segment(+e.target.dataset.edit);};
 $("profile").onclick=()=>editRider(p);
+$("loadStarter").onclick=()=>{
+  editRider({...p,...starterRider()});
+  $("fields").querySelector("p").textContent="Preview · Save changes replaces weight, power curve and threshold settings. Cancel keeps your current values.";
+};
 function editRider(draft){
   const times=draft.seconds||durations;
   const b=p.bikes[p.active];
   const tires=b.tires||{width:35,tubeless:true};
-  edit("Rider & bikes",'<p>Use measured values where available. Defaults are illustrative.</p>'+
+  edit("Rider & bikes",'<p>Edit your weight and power as they change. The 2026 preset uses 185 lb without kit.</p>'+
     field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike</label><div class="grid">'+
     field("kg","Bike + cargo · kg",b.kg,1,100)+field("mass","Rider + kit · kg",draft.mass,20,300)+
     field("cda","Rider + bike CdA · m²",b.cda,.1,1.5)+field("crr","Gravel rolling coefficient",b.crr,.001,.1)+
@@ -372,7 +377,8 @@ function editRider(draft){
         return draft.sources?.[i]||(draft.custom?"Unverified":"Example");
       });
       if(draft.seconds)p.seconds=times.slice();
-      if(draft.curveName)p.curveName=draft.curveName;
+      if(draft.curveName&&curve.every((w,i)=>w===draft.watts[i]))p.curveName=draft.curveName;
+      else delete p.curveName;
       p.custom=p.custom||p.sources.some(v=>!["Example","Unverified"].includes(v));
       p.watts=curve;
     });

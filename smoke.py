@@ -130,7 +130,7 @@ with sync_playwright() as api:
     assert page.locator("#bike option").count() == 2
     page.click("#curvePanel summary")
     assert "1 imported" in page.inner_text("#curveInfo")
-    assert page.locator("#curveInputs .unverified").count()==12
+    assert page.locator("#curveInputs .unverified").count()==2
     page.select_option("#gravelFactor","1.5")
     assert "0.01350" in page.inner_text("#curveInfo")
     page.click("#resetScenario")
@@ -204,12 +204,31 @@ with sync_playwright() as api:
     assert not errors, errors
     page.reload()
     page.click("#profile")
+    page.fill("[name=mass]", "80")
     page.fill("[name=mftp]", "250")
     page.fill("[name=frcKj]", "20")
     page.click("text=Save changes")
     page.reload()
     page.click("#profile")
     assert page.input_value("[name=mftp]")=="250"
+    page.click("#cancel")
+    page.click("#terrain summary")
+    page.click("#curvePanel summary")
+    page.click("#loadStarter")
+    assert page.input_value("[name=mass]")=="83.915"
+    assert page.input_value("[name=w0]")=="1010"
+    page.click("#cancel")
+    page.click("#profile")
+    assert page.input_value("[name=mass]")=="80"
+    assert page.input_value("[name=mftp]")=="250"
+    page.click("#cancel")
+    page.click("#loadStarter")
+    page.click("text=Save changes")
+    page.reload()
+    page.click("#profile")
+    assert page.input_value("[name=mftp]")=="237"
+    assert page.input_value("[name=mass]")=="83.915"
+    assert page.locator("#bike option").count()==2
     page.click("#cancel")
     page.click("#terrain summary")
     page.fill("#excludeTerms","test route")

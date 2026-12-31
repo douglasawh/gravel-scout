@@ -2,15 +2,26 @@
 if(typeof module!=="undefined") var {relativeDrag,effortWind}=require("./wind");
 if(typeof module!=="undefined") var {checkedTrace}=require("./geo");
 
+// Keep the original grid for backups without explicit seconds.
 const durations = [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600];
+function starterRider(){
+  return {
+    mass:83.915, // 185 lb, without an assumed allowance for kit
+    cp:{mftp:237,frcKj:19.9,pmax:922,tteSeconds:2605},
+    custom:true,curveName:"2026 · reported peaks",
+    seconds:[5,30,60,120,300,600,1200,3600,5400,7200,10800,14400,18000,21600,28800],
+    watts:[1010,696,524,382,309,283,273,233,220,213,205,187,156,156,137],
+    sources:[...Array(14).fill("Observed"),"Interrupted"]
+  };
+}
 const defaults = {
-  mass:75, draft:22, custom:false,
-  watts:[1050,900,720,590,480,370,340,310,285,250,220,195,175],
+  ...starterRider(), draft:22,
   bikes:[{name:"Otso Warakin Ti",kg:11,cda:0.36,crr:0.009}], active:0
 };
 
+// Two-argument callers may supply either the starter or the legacy grid.
 const defaultDurations=durations;
-function capacity(t, watts, durations = defaultDurations) {
+function capacity(t, watts, durations = watts.length===defaults.seconds.length?defaults.seconds:defaultDurations) {
   if(t<durations[0])return null;
   const i = durations.findIndex(d=>d>=t);
   if (i<0 || t<1) return null;
@@ -116,4 +127,4 @@ function frcEstimate(requiredW,t,cp){
   const usedKj=Math.max(0,(requiredW-cp.mftp)*t/1000);
   return {usedKj,pct:100*usedKj/cp.frcKj,overMftp:requiredW>cp.mftp};
 }
-if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};
+if (typeof module!=="undefined") module.exports={starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};

@@ -101,6 +101,7 @@
 <label>Gravel rolling resistance<select id="gravelFactor"><option value="1">Bike baseline</option><option value="0.75">Firmer · −25%</option><option value="1.5">Looser · +50%</option></select></label>
 <label>Available power · %<input id="readiness" type="number" value="100" min="50" max="110" step="1"></label>
 <button id="resetScenario">Reset scenario</button>
+<button id="loadStarter">Review 2026 rider defaults</button>
 </nav>
 <p id="curveInfo"></p>
 <svg id="curvePlot" viewBox="0 0 800 254" role="img" aria-label="Power curve with modeled segment demands by duration"></svg>
@@ -191,7 +192,7 @@
 <details><summary>How are segments ranked?</summary>
 <p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. Drafting reduces aerodynamic drag only while following. Set the sheltered reduction under Rider & bikes.</p>
 <p>Start distances are straight-line from your starting point. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
-<details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and KOM. Use Rider & bikes to replace the example power curve.</p></details>
+<details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and KOM. Use Rider & bikes to adjust the starting power curve.</p></details>
 <details id="privacy"><summary>Local backup & restore</summary>
 <p>Save all bikes, rider settings, records, saved locations, power values and personal segments to one private JSON file. Imports replace the current collection after confirmation. Road layers, forecast data and temporary ride plans are excluded.</p>
 <button id="backup">Download private backup</button> <button id="restore">Restore backup</button>

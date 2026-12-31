@@ -1,5 +1,8 @@
 const assert = require("node:assert/strict");
-const {estimate,capacity,defaults,validate,offset} = require("./web/model");
+const {estimate,capacity,defaults:starter,starterRider,validate,offset} = require("./web/model");
+// Exercise the legacy profile format as well as new installations.
+const defaults={mass:75,draft:22,custom:false,bikes:starter.bikes,active:0,
+  watts:[1050,900,720,590,480,370,340,310,285,250,220,195,175]};
 const s = validate({km:1,grade:0,lat:44.986,lon:-93.276,kom:101,surface:"Gravel",name:"Test"});
 assert.equal(offset(s.lat,s.lon).dist,0);
 assert.ok(Math.abs(offset(45.986,s.lon).dist-111.2)<0.1);
@@ -261,3 +264,20 @@ assert.equal(checkedRuns([s])[0].km,1);
 assert.equal(estimate(s,{...defaults,cp},false).available,solo.available);
 assert.equal(isExcludedSegment({name:"Other road",notes:"SUMMIT   AVE"},terms),true);
 console.log("Input validation and model isolation checks passed");
+
+assert.deepEqual(checkedBackup({profile:starter,segments:[]}).profile,starter);
+assert.ok(Math.abs(starter.mass/0.45359237-185)<.001);
+assert.equal(starter.cp.tteSeconds,43*60+25);
+assert.equal(estimate({...s,kom:6},starter,false).available,1010);
+assert.equal(cpPower(5,starter.cp).watts,922);
+assert.equal(estimate({...s,kom:5},starter,false).reserve,null);
+assert.equal(estimate({...s,kom:28801},starter,false).available,137);
+assert.equal(powerSource(28800,starter),"Interrupted");
+const changedRider=starterRider();
+changedRider.watts[0]=999;
+changedRider.cp.mftp=255;
+assert.equal(starterRider().watts[0],1010);
+assert.equal(starterRider().cp.mftp,237);
+console.log("Rider defaults and legacy profile checks passed");
+
+assert.equal(capacity(5,starter.watts),1010);

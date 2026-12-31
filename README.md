@@ -1,8 +1,12 @@
 # Gravel Scout
 
-Compare solo and group-assisted Strava KOM targets, from a flying sprint to eight hours with a custom curve. Start with a North Loop, Minneapolis search and a configurable titanium Otso Warakin. No previous attempt, server account or API key is needed to use the planner.
+Compare solo and group-assisted Strava KOM targets, from a flying sprint to eight hours with the starting curve. Start with a North Loop, Minneapolis search and a configurable titanium Otso Warakin. No previous attempt, server account or API key is needed to use the planner.
 
-**The included examples are fictional.** The power curve, mass, aerodynamic drag, rolling resistance and draft settings are placeholders. Replace them before evaluating real segments.
+**Demo segments are fictional.** New cycling profiles use a reported 2026 power curve and 185 lb (83.915 kg) without an allowance for kit. Bike mass, drag, rolling resistance and drafting are illustrative. Adjust them in **Rider & bikes**.
+
+Existing browser profiles keep their saved values. Under **Power curve & gravel conditions**, choose **Review 2026 rider defaults** to preview the starting weight, 15 power points and threshold settings. Save to apply or cancel to keep your profile. Back up custom values first. The preset leaves bikes, records, starting points and segments intact. Later edits stay in local browser storage.
+
+The reference model starts at 237 W mFTP, 19.9 kJ FRC, 922 W Pmax and 43:25 TTE (2,605 seconds). The reported 5-second peak of 1,010 W takes precedence over modeled Pmax for ranking. The 8-hour value of 137 W is flagged as interrupted. The preset does not extrapolate below 5 seconds or above 8 hours. A private kit without threshold fields retains the current threshold settings. Review them when changing riders.
 
 [![Checks](https://github.com/douglasawh/gravel-scout/actions/workflows/checks.yml/badge.svg)](https://github.com/douglasawh/gravel-scout/actions/workflows/checks.yml)
 
