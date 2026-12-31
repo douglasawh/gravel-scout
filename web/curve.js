@@ -7,9 +7,9 @@
     const bike=current.bikes[current.active];
     const source=p.sources||times.map(() =>p.custom?"Unverified":"Example");
     const known=source.filter(s=>s==="Imported").length;
-    const demoCount=source.filter(s=>s==="Estimated"||s==="Example"||s==="Unverified").length;
+    const demoCount=source.filter(s=>s==="Estimated"||s==="Interrupted"||s==="Example"||s==="Unverified").length;
     $("curveBadge").textContent="· "+$("gravelFactor").selectedOptions[0].text+" · "+$("readiness").value+"% power";
-    $("curveInfo").textContent="Gravel Crr "+bike.crr.toFixed(5)+" · "+known+" imported, "+demoCount+" estimated, example or unverified values. Edit rider settings to change the base curve.";
+    $("curveInfo").textContent="Gravel Crr "+bike.crr.toFixed(5)+" · "+known+" imported, "+demoCount+" estimated, interrupted, example or unverified values. Edit rider settings to change the base curve.";
     const points=visible.filter(s=>s.reserve!=null);
     const required=s=>$("mode").value==="Group"?s.assisted:s.solo;
     const max=100*Math.ceil(Math.max(band[0],...points.map(s=>Math.min(required(s),band[0]*1.4)))/100);
@@ -44,7 +44,7 @@
     $("curveInputs").replaceChildren();
     times.forEach((t,i)=>{
       const cell=document.createElement("div");
-      const unknown=["Example","Unverified","Estimated"].includes(source[i]);
+      const unknown=["Example","Unverified","Estimated","Interrupted"].includes(source[i]);
       if(unknown)cell.className="unverified";
       cell.textContent=(t<60?t+"s":clock(t))+" · "+watts(band[i])+" · "+source[i];
       $("curveInputs").append(cell);

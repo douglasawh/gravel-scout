@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from tempfile import TemporaryDirectory
 from pathlib import Path
+import os
 import osmium
 from osm_extract import build, bounds
 from urllib.parse import parse_qs, urlsplit
@@ -113,7 +114,7 @@ if __name__ == "__main__":
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as api:
-                browser = api.chromium.launch()
+                browser = api.chromium.launch(executable_path=os.getenv("SCOUT_CHROMIUM"))
                 check_map(browser.new_page(), f"http://127.0.0.1:{server.server_port}")
                 browser.close()
         finally:

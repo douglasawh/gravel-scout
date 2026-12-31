@@ -6,7 +6,11 @@ const p = data.profile;
 function activeProfile(){
   const factor=Number($("gravelFactor").value);
   const percent=Number($("readiness").value)||100;
-  return {...p,watts:p.watts.map(w=>w*percent/100),bikes:p.bikes.map(b=>({...b,crr:b.crr*factor}))};
+  const pair=Object.fromEntries(Object.keys(pairDefaults).map(k=>[k,+$(k).value]));
+  const position=$("position").value;
+  const bikes=p.bikes.map(b=>({...b,crr:b.crr*factor,
+    cda:position==="Hoods"?(b.hoods??.38):position==="Drops"?(b.drops??.33):b.cda}));
+  return {...p,pair,watts:p.watts.map(w=>w*percent/100),bikes};
 }
 const demo = [
   ["Orchard straight",1.8,0.1,178,45.11,-93.7],
@@ -36,9 +40,12 @@ function draw(){
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
   const surface = $("surface").value, duration = $("duration").selectedIndex;
   const current=activeProfile();
+  $("strategyBadge").textContent="· "+$("position").value+" · CdA "+current.bikes[p.active].cda+
+    " · pair ≥ "+current.pair.minMinutes+" min";
   const options={query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
   const candidates = filterRows((isDemo()?demo:data.segments)
     .map((s,i)=>estimate({...s,i},current,group,selectedWind))
+    .filter(s=>!group||(s.kom&&s.kom>=current.pair.minMinutes*60))
     .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
       && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
     .filter(s=>!$("historyFilter").selectedIndex || $("historyFilter").selectedIndex===(s.pr||s.local?2:1))
@@ -57,11 +64,11 @@ function draw(){
   document.dispatchEvent(new Event("shortlist"));
   $("save").disabled=isDemo() || !data.segments.length;
   const top = rows.find(s=>s.reserve!=null);
-  const partial=p.sources?.some(v=>v==="Example"||v==="Unverified"||v==="Estimated");
+  const partial=p.sources?.some(v=>v==="Example"||v==="Unverified"||v==="Estimated"||v==="Interrupted");
   $("lead").textContent=(isDemo()?"Fictional demo":"My segments")+"  /  "+(p.curveName||(p.custom?(partial||!p.sources?"Partly unverified curve":"Custom power curve"):"Example power curve"));
   $("winner").textContent=top?.name || (rows.length?"Review segment details":"No matching segments");
   $("detail").textContent=top ? "Beat "+clock(top.kom)+" with "+clock(top.kom-1)+" at "+(top.speed*3.6).toFixed(1)+" km/h" : "Add a segment or adjust the filters.";
-  $("summary").textContent=top ? $("mode").value+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available" : "Set the KOM and surface to rank a segment.";
+  $("summary").textContent=top ? $("mode").selectedOptions[0].text+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available · "+top.source : "Set the KOM and surface to rank a segment.";
   $("count").textContent=rows.length+" starts within "+radius+" km of North Loop";
   $("note").textContent=(isDemo()?"All demo locations and records are invented. ":"")+
     "Unranked entries need a surface and KOM, a target within your power curve and positive modeled power. Check the route before attempting.";
@@ -73,9 +80,19 @@ function draw(){
     const reserve=s.outsideCurve?"Outside curve":s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
     return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'% · '+s.terrain+(s.local?' · Local '+clock(s.local.seconds)+' ('+s.local.count+'×)':'')+(s.pr?' · PR '+clock(s.pr):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
-      [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
+      [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available)+(s.source?"<span>"+escapeText(s.source)+"</span>":""),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
 }
+$("strategy").onchange=()=>{
+  for(const el of $("strategy").querySelectorAll("input"))
+    if(!el.value||!el.checkValidity())el.value=el.defaultValue;
+  draw();
+};
+$("resetStrategy").onclick=()=>{
+  for(const el of $("strategy").querySelectorAll("input"))el.value=el.defaultValue;
+  $("position").selectedIndex=0;
+  draw();
+};
 $("terrain").onchange=()=>{
   for(const el of $("terrain").querySelectorAll("input"))if(!el.value||!el.checkValidity())el.value=el.defaultValue;
   draw();
@@ -173,22 +190,27 @@ function editRider(draft){
     field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike</label><div class="grid">'+
     field("kg","Bike + cargo · kg",b.kg,1,100)+field("mass","Rider + kit · kg",draft.mass,20,300)+
     field("cda","Rider + bike CdA · m²",b.cda,.1,1.5)+field("crr","Gravel rolling coefficient",b.crr,.001,.1)+
-    field("draft","Group drag reduction · %",p.draft,0,60)+'</div><b>Best average power · W</b><div class="grid">'+
-    times.map((t,i)=>field("w"+i,(t<60?t+" sec":clock(t))+(draft.sources?.[i]==="Estimated"?" (model)":""),draft.watts[i],1,3500)).join("")+"</div>",v=>{
+    field("hoods","Hoods CdA · m²",b.hoods??.38,.1,1.5)+field("drops","Drops CdA · m²",b.drops??.33,.1,1.5)+
+    field("draft","Drag reduction while following · %",p.draft,0,60)+'</div><b>Best average power · W</b><p>Mark efforts with recovery stops as Interrupted. Auto keeps the source for unchanged watts and labels edits Manual.</p><div class="grid">'+
+    times.map((t,i)=>'<div>'+field("w"+i,t<60?t+" sec":clock(t),draft.watts[i],1,3500)+
+      '<select aria-label="Power source at '+t+' seconds" name="source'+i+'"><option value="">'+
+      (draft.sources?.[i]||(draft.custom?"Unverified":"Example"))+' · auto</option>'+
+      '<option>Observed</option><option>Estimated</option><option>Interrupted</option></select></div>').join("")+"</div>",v=>{
       const curve=times.map((_,i)=>+v["w"+i]);
       if(curve.some((w,i)=>i&&w>curve[i-1])) throw Error("Power should stay level or decrease with duration.");
       if(!v.name.trim()) throw Error("Enter a bike name.");
       if(v.newBike) p.active=p.bikes.length;
-      p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr};
+      p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr,hoods:+v.hoods,drops:+v.drops};
       p.mass=+v.mass;p.draft=+v.draft;
       p.sources=curve.map((w,i)=>{
+        if(v["source"+i])return v["source"+i];
         if(form.elements["w"+i].dataset.imported===String(w))return form.elements["w"+i].dataset.source||"Imported";
         if(w!==draft.watts[i])return "Manual";
         return draft.sources?.[i]||(draft.custom?"Unverified":"Example");
       });
       if(draft.seconds)p.seconds=times.slice();
       if(draft.curveName)p.curveName=draft.curveName;
-      p.custom=p.custom||p.sources.some(v=>v==="Imported"||v==="Manual"||v==="Estimated");
+      p.custom=p.custom||p.sources.some(v=>!["Example","Unverified"].includes(v));
       p.watts=curve;
     });
 };
@@ -244,6 +266,7 @@ $("file").onchange=async e=>{
           form.elements["w"+i].value=w;
           form.elements["w"+i].dataset.imported=String(w);
           if(items.estimated===true)form.elements["w"+i].dataset.source="Estimated";
+          form.elements["source"+i].options[0].text=(items.estimated?"Estimated":"Imported")+" · auto";
           count++;
         }
       });

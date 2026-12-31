@@ -42,7 +42,7 @@ Only serve the web directory. Keep ride files and tokens outside it. The UI uses
 
 1. Open **Rider & bikes**. Enter rider mass including kit, bike mass including bottles and gear, and best average watts by duration. Save a separate bike to compare setups. CdA is the combined drag area in square meters. Crr is a dimensionless rolling resistance coefficient.
 2. Find a candidate with [Strava Explore](https://www.strava.com/segments/explore). Check surface, direction, distance, average grade, coordinates at the start and the current men's record. Use **Add segment** and enter the KOM in seconds. Leave unknown records blank.
-3. Switch between Solo and Group. The green dot is the highest-ranked start on a north-up distance plot. Radius is straight-line distance from the approximate center of North Loop, not riding distance. Adding or importing expands the radius as needed and shows all surfaces for review.
+3. Start in Solo or choose Two riders for longer records. The green dot is the highest-ranked start on a north-up distance plot. Radius is straight-line distance from the approximate center of North Loop, not riding distance. Adding or importing expands the radius as needed and shows all surfaces for review.
 4. Narrow to gravel and compare short and long efforts separately. Review access, traffic, sightlines, speed limits and trail rules in person. Skip unsuitable segments.
 
 ### Optional Strava discovery
@@ -86,7 +86,7 @@ P = max(0, v × [mass × 9.81 × (grade + Crr) + 0.5 × 1.225 × CdA × v² × (
 reserve = 100 × (1 − P / available watts)
 ```
 
-Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. Group mode defaults to 22% less aerodynamic drag, which you can lower to account for taking pulls. Road Crr is fixed at 0.005. Unknown surfaces, missing records, nonpositive required power and targets outside the active power curve are unranked.
+Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. The default 22% drag reduction applies only while following. Older bike profiles retain their stored draft percentage, so review it if you previously averaged in turns on the front. Road Crr is fixed at 0.005. Unknown surfaces, missing records, nonpositive required power and targets outside the active power curve are unranked.
 
 The default model assumes still air, a rolling start and constant average grade. It omits acceleration, entry speed, corners, elevation changes, weather, fatigue and gravel variability. Expect especially large errors for short sprints and rolling courses. Test sensitivity to Crr and draft before drawing conclusions.
 
@@ -149,9 +149,23 @@ Replace the example ID. Rows flagged private, hazardous or non-Ride are skipped.
 
 After fetching a forecast, open **Compare forecast start times**. Enter the first and last local start hour (inclusive, 0–23). Optionally filter by gusts, temperature and preceding 24-hour precipitation. The comparison ranks each visible effort at its best eligible future whole-hour start, checking limits for every hour of the attempt. Missing readings for enabled limits and incomplete windows are excluded. Each time slot uses the forecast at the single selected location. The comparison splits long efforts across successive winds, distributing target time by trace length at uniform ground speed. The main shortlist remains a single-hour scenario for comparison. Start windows are independent of each other and do not imply a feasible combined itinerary.
 
+## Position and two-rider plan
+
+The shortlist opens in **Solo** with gravel and flat terrain prioritized around North Loop. Small fields outside the terrain limits follow flat candidates. Open **Position & two-rider plan** to try temporary changes. The table still shows your pair watts alongside solo watts for eligible segments. **Two riders** limits the shortlist to records meeting the minimum (60 minutes by default) and ranks by your average demand in the pair. Set the minimum to zero to compare sprints. Eligibility uses the original record even when the finish estimate is faster.
+
+Enter distance actually ridden before the segment. The app assumes you lead 40% before 200 accumulated km and 60% afterward. All three values are editable. For a 60 km segment after a 180 km approach, the first 20 km use 40% and the final 40 km use 60%. You lead 53.3% overall. Set both shares equal for a fixed rotation.
+
+At constant speed the share of distance equals the share of time. Your average watts combine full solo demand while leading and reduced aerodynamic drag while following. Rolling and climbing forces are unchanged. This assumes the partner can take their turns. The crossover only changes pull allocation. It cannot establish partner fitness, account for repeated surges or predict fatigue from the approach. Use the available power control for a separate fatigue scenario.
+
+**Rider & bikes** stores bike-specific baseline, hoods and drops CdA values. Older backups use illustrative hoods and drops values of 0.38 and 0.33 m² until edited. No aero bars are assumed. Select the position you expect to hold. **Compare** shows how solo demand changes with bike and cargo mass (default ±2 kg, clipped to 1–100 kg). Plan controls reset on reload. Ranking CSV records position, effective CdA, bike mass, curve source, draft and pull assumptions.
+
+### Power evidence
+
+Each curve point can be marked **Observed**, **Estimated** or **Interrupted**. Mark stitched moving time or a ride with recovery stops as interrupted. The planner retains that point for scenarios and flags it wherever it contributes to the target power. Keep a private backup of observed values before replacing any with alternative scenarios. The source label describes the input, even when the available power percentage scales it. Between points, the shortlist identifies interpolation and the source labels of both bounds. Imported identifies file origin only. The FIT peak importer continues to require contiguous valid one-second samples.
+
 ## Compare a target and export results
 
-Select **Compare** on a ranked row for solo and group power at the target speed and an approximate finish time in the current single-wind scenario. The calculator checks duration brackets and uses a whole-second search against the power curve. It assumes one steady effort, a plausible smooth power curve and positive pedaling power. A steep descent, extreme tailwind or an irregular curve can produce no estimate or a misleading time. Gravel sensitivity uses 75%, 100% and 150% of the current bike's rolling coefficient. The scenarios illustrate uncertainty, not measured or forecast surface conditions.
+Select **Compare** on a ranked row for solo and pair power at the target speed and an approximate finish time in the current single-wind scenario. The calculator checks duration brackets and uses a whole-second search against the power curve. It assumes one steady effort, a plausible smooth power curve and positive pedaling power. A steep descent, extreme tailwind or an irregular curve can produce no estimate or a misleading time. Gravel sensitivity uses 75%, 100% and 150% of the current bike's rolling coefficient. The scenarios illustrate uncertainty, not measured or forecast surface conditions.
 
 **Ranking CSV** saves the displayed rows in rank order with the active bike and wind scenario. Fictional data is labeled. Use **Export segments** for the JSON trace backup instead. The CSV is a report, not a restorable backup.
 

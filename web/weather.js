@@ -86,7 +86,7 @@
       results.textContent="No complete forecast windows. Check limits, direction, KOM, surface and filters.";return;
     }
     const caption=document.createElement("p");
-    caption.textContent="Best modeled starts at "+locationName+" · "+best.length+" of "+visible.length+" visible segments · "+$("mode").value;
+    caption.textContent="Best modeled starts at "+locationName+" · "+best.length+" of "+visible.length+" visible segments · "+$("mode").selectedOptions[0].text;
     results.append(caption);
     for(const row of best){
       const line=document.createElement("div");

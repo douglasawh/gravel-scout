@@ -14,12 +14,26 @@
 <nav class="filters">
 <label>Collection<select id="collection"><option value="demo">Demo · fictional</option><option value="real">My segments</option></select></label>
 <label>Bike<select id="bike"></select></label>
-<label>Attempt<select id="mode"><option>Group</option><option>Solo</option></select></label>
+<label>Attempt<select id="mode"><option>Solo</option><option value="Group">Two riders</option></select></label>
 <label>Surface<select id="surface"><option>Gravel</option><option>Road</option><option>Unknown</option><option>All</option></select></label>
 <label>Duration<select id="duration"><option>All</option><option>Under 1 min</option><option>1–20 min</option><option>20–60 min</option><option>1 hour +</option></select></label>
 <label>History<select id="historyFilter"><option>All</option><option>No known effort</option><option>PR or local match</option></select></label>
 <label>Radius · km<input type="number" id="radius" min="1" max="20016" value="80"></label>
 </nav>
+<details id="strategy">
+<summary>Position & two-rider plan <span id="strategyBadge"></span></summary>
+<nav class="controls">
+<label>Position<select id="position"><option>Bike baseline</option><option>Hoods</option><option>Drops</option></select></label>
+<label>Bike weight uncertainty · ± kg<input type="number" id="weightRange" min="0" max="20" step="0.5" value="2"></label>
+<label>Minimum KOM · min<input type="number" id="minMinutes" min="0" max="480" value="60"></label>
+<label>Approach ridden · km<input type="number" id="approach" min="0" max="2000" step="any" value="0"></label>
+<label>Change pulls at · km<input type="number" id="crossover" min="0" max="2000" step="any" value="200"></label>
+<label>Your early pulls · %<input type="number" id="early" min="0" max="100" value="40"></label>
+<label>Your late pulls · %<input type="number" id="late" min="0" max="100" value="60"></label>
+<button id="resetStrategy">Reset plan</button>
+</nav>
+<p>Solo ranks every duration. Two riders shows only records at least as long as the minimum. Set your share of time leading before and after the change point, counting the approach. The partner takes the rest. This assumes they can hold the pace. Compare shows the split and bike weight sensitivity. Plan settings reset on reload.</p>
+</details>
 <details id="terrain">
 <summary>Terrain & competition <span id="terrainSummary"></span></summary>
 <nav class="controls">
@@ -58,7 +72,7 @@
 <p id="curveInfo"></p>
 <svg id="curvePlot" viewBox="0 0 800 254" role="img" aria-label="Power curve with modeled segment demands by duration"></svg>
 <div id="curveInputs"></div>
-<p>Green points are within your selected curve. Orange points need more power. The horizontal axis uses log duration. Dotted borders under the plot identify boundaries that still rely on example values. Scenario changes affect rankings, comparisons and forecast results until reload.</p>
+<p>Green points are within your selected curve. Orange points need more power. The horizontal axis uses log duration. Dotted borders mark estimated, interrupted, unverified or example inputs. Scenario changes affect rankings, comparisons and forecast results until reload.</p>
 </details>
 <details id="conditions">
 <summary>Wind & recent precipitation <span id="windBadge">· Still air</span></summary>
@@ -139,10 +153,10 @@
 </details>
 <nav><strong id="count"></strong><div><button id="upload">Import JSON / GPX</button> <button id="csv">Ranking CSV</button> <button id="save">Export segments</button></div></nav>
 <input hidden type="file" id="file" accept=".json,.gpx">
-<div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th>KOM</th><th>Target pace</th><th>Solo</th><th>Group</th><th>Available</th><th id="reserveHeading">Reserve ↓</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th>KOM</th><th>Target pace</th><th>Solo</th><th>Pair</th><th>Available</th><th id="reserveHeading">Reserve ↓</th><th></th></tr></thead><tbody></tbody></table></div>
 <p id="note"></p>
 <details><summary>How are segments ranked?</summary>
-<p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. A group reduces aerodynamic drag only. Set the effective reduction under Rider & bikes.</p>
+<p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. Drafting reduces aerodynamic drag only while following. Set the sheltered reduction under Rider & bikes.</p>
 <p>Start distances are straight-line from North Loop. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
 <details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and KOM. Use Rider & bikes to replace the example power curve.</p></details>
 <details id="privacy"><summary>Local backup & restore</summary>
@@ -155,8 +169,8 @@
 <dialog><form><h2 id="title"></h2><div id="fields"></div><nav><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></nav></form></dialog>
 <dialog id="analysis">
 <h2 id="analysisTitle"></h2>
-<p id="analysisLead"></p><p id="analysisPR"></p>
-<div class="scroll"><table><thead><tr><th>Surface</th><th>Crr</th><th>Solo W</th><th>Solo time</th><th>Group W</th><th>Group time</th></tr></thead><tbody id="analysisRows"></tbody></table></div>
+<p id="analysisLead"></p><p id="planInfo"></p><p id="analysisPR"></p>
+<div class="scroll"><table><thead><tr><th>Surface</th><th>Crr</th><th>Solo W</th><th>Solo time</th><th>Pair W</th><th>Pair time</th></tr></thead><tbody id="analysisRows"></tbody></table></div>
 <p>Watts are required to beat the current KOM by one second. Times estimate your fastest steady effort under the selected wind. A dash means no estimate. Gravel scenarios vary the selected rolling resistance by −25% and +50%.</p>
 <p id="uncertainty"></p>
 <button id="closeAnalysis" class="primary">Close</button>

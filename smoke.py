@@ -1,10 +1,11 @@
 """Optional browser smoke test. Run with Playwright and Chromium installed."""
 import json
 from pathlib import Path
+import os
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as api:
-    browser = api.chromium.launch()
+    browser = api.chromium.launch(executable_path=os.getenv("SCOUT_CHROMIUM"))
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
@@ -23,8 +24,25 @@ with sync_playwright() as api:
         page.click("#csv")
     assert "Fictional demo" in csv_download.value.path().read_text()
     before = page.inner_text("#summary")
-    page.select_option("#mode", "Solo")
+    assert page.input_value("#mode") == "Solo"
+    page.select_option("#mode", "Group")
     assert page.inner_text("#summary") != before
+    assert page.locator("[data-analyze]").count() == 1
+    page.click("#strategy summary")
+    page.fill("#approach","161")
+    page.press("#approach","Tab")
+    page.select_option("#position","Drops")
+    page.locator("[data-analyze]").first.click()
+    assert "50.0%" in page.inner_text("#planInfo")
+    assert "0.33" in page.inner_text("#planInfo")
+    assert "9 / 13 kg" in page.inner_text("#planInfo")
+    page.click("#closeAnalysis")
+    drops = page.inner_text("#summary")
+    page.select_option("#position","Hoods")
+    assert drops != page.inner_text("#summary")
+    page.click("#resetStrategy")
+    page.select_option("#mode","Solo")
+    assert page.inner_text("#summary")==before
     page.select_option("#duration", "1 hour +")
     assert page.locator(".scroll").first.locator("tbody tr").count() == 1
 
@@ -104,6 +122,7 @@ with sync_playwright() as api:
     page.select_option("#historyFilter","All")
     upload({"wattsBySecond": {"1": 1200}})
     assert page.input_value("[name=w0]") == "1200"
+    page.select_option("[name=source1]", "Interrupted")
     page.check("[name=newBike]")
     page.fill("[name=name]", "Second bike")
     page.click("text=Save changes")
@@ -119,6 +138,8 @@ with sync_playwright() as api:
         page.click("#backup")
     private=json.loads(backup.value.path().read_text())
     assert private["profile"]["watts"][0]==1200
+    assert private["profile"]["sources"][1]=="Interrupted"
+    assert private["profile"]["bikes"][1]["drops"]==0.33
     assert private["segments"][0]["name"]=="Test"
     private["segments"][0]["name"]="Restored"
     page.once("dialog",lambda d:d.accept())

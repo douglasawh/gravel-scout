@@ -14,7 +14,13 @@ function checkedBackup(input){
   const bikes=p.bikes.map(b=>{
     if(!b||typeof b.name!=="string"||!b.name.trim()||b.name.length>180||
        !valid(b.kg,1,100)||!valid(b.cda,.1,1.5)||!valid(b.crr,.001,.1))throw Error("Invalid bike profile.");
-    return {name:b.name,kg:b.kg,cda:b.cda,crr:b.crr};
+    const bike={name:b.name,kg:b.kg,cda:b.cda,crr:b.crr};
+    for(const key of ["hoods","drops"]){
+      if(b[key]===undefined)continue;
+      if(!valid(b[key],.1,1.5))throw Error("Invalid position CdA.");
+      bike[key]=b[key];
+    }
+    return bike;
   });
   const segments=input.segments.map(backupModel.validate);
   const ids=segments.filter(s=>s.id).map(s=>s.id);
@@ -24,7 +30,7 @@ function checkedBackup(input){
   if(typeof p.curveName==="string")profile.curveName=p.curveName.slice(0,80);
   if(p.sources!=null){
     if(!Array.isArray(p.sources)||p.sources.length!==p.watts.length||
-       !p.sources.every(v=>["Imported","Estimated","Manual","Example","Unverified"].includes(v)))throw Error("Invalid curve labels.");
+       !p.sources.every(v=>["Imported","Estimated","Manual","Example","Unverified","Observed","Interrupted"].includes(v)))throw Error("Invalid curve labels.");
     profile.sources=p.sources.slice();
   }
   return {profile,segments};

@@ -29,7 +29,25 @@ function offset(lat, lon) {
   return {dist,east:dist*Math.sin(bearing),north:dist*Math.cos(bearing)};
 }
 
-function estimate(s, profile, group, wind=null) {
+// Constant speed makes distance share equal time share. No partner curve is inferred.
+const pairDefaults={approach:0,crossover:200,early:40,late:60,minMinutes:60};
+function pullPlan(km,settings=pairDefaults){
+  const {approach,crossover,early,late}=settings;
+  const before=Math.max(0,Math.min(km,crossover-approach));
+  const lead=(early*before+late*(km-before))/km;
+  return {before,lead,approach,crossover,early,late};
+}
+
+function powerSource(t,profile){
+  const times=profile.seconds||durations;
+  const i=times.findIndex(x=>x>=t);
+  const label=j=>profile.sources?.[j]||(profile.custom?"Unverified":"Example");
+  if(i<0||t<times[0])return "Outside curve";
+  if(times[i]===t)return label(i);
+  return "Interpolated · "+[...new Set([label(i-1),label(i)])].join(" / ");
+}
+
+function estimate(s, profile, group, wind=null, record=s.kom) {
   const base = {...s,...offset(s.lat,s.lon),reserve:null};
   if (!s.kom || s.surface==="Unknown") return base;
   const t = s.kom-1, available = capacity(t,profile.watts,profile.seconds);
@@ -41,9 +59,14 @@ function estimate(s, profile, group, wind=null) {
   if(!airflow) return {...base,missingBearing:true};
   const air = 0.5*1.225*bike.cda*airflow.pressure;
   const power = draft => Math.max(0,(ground+air*(1-draft/100))*speed/0.97);
-  const solo = power(0), assisted = power(profile.draft);
+  const pair=profile.pair||pairDefaults;
+  const plan=record>=pair.minMinutes*60?pullPlan(s.km,pair):null;
+  const solo=power(0), sheltered=power(profile.draft);
+  // Average the two nonnegative demands separately, including on descents.
+  const assisted=plan?solo+(sheltered-solo)*(1-plan.lead/100):null;
+  const source=powerSource(t,profile);
   const required = group ? assisted : solo;
-  return {...base,head:airflow.head,solo,assisted,available,speed,
+  return {...base,head:airflow.head,solo,assisted,available,speed,plan,source,cda:bike.cda,bikeKg:bike.kg,
     reserve:required>0 ? 100*(1-required/available) : null};
 }
 
@@ -79,4 +102,4 @@ function validate(s) {
   if(s.path!=null || s.points) result.path=checkedTrace(s);
   return result;
 }
-if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults,durations};
+if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource};
