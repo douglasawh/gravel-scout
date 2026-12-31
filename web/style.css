@@ -22,7 +22,7 @@ button:hover,.primary{background:#c4f16a;border-color:#a6cc65}
 .primary:hover{background:#acdf48}
 label{font-weight:600;font-size:13px;display:block}
 label input,label select{display:block;width:100%;margin-top:5px;font-weight:450;font-size:15px}
-.filters{display:grid;grid-template-columns:1.25fr 1.7fr repeat(2,1fr) 1.2fr .8fr}
+.filters{display:grid;grid-template-columns:1.25fr 1.7fr repeat(2,1fr) 1.2fr 1.2fr .8fr}
 .scroll{overflow:auto;border:1px solid #dbe0d7;border-radius:13px;background:white}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 td,th{padding:15px 12px;border-bottom:1px solid #e8ebe4}
@@ -38,7 +38,8 @@ a{color:#126451}
 dialog{border:none;border-radius:18px;width:min(560px,95%);padding:26px;color:inherit}
 dialog::backdrop{background:#0c302bab}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
-@media(max-width:850px){.filters{grid-template-columns:1fr 1fr}#radar{width:150px}}
+.filters label{min-width:0}
+@media(max-width:1050px){.filters{grid-template-columns:1fr 1fr}#radar{width:150px}}
 @media(max-width:560px){.hero{display:block;padding:22px}#radar{display:block;margin:auto}header span{display:none}nav{margin-top:18px}.filters label{min-width:0}button{font-size:14px}}
 button:disabled{background:#eee;color:#777;cursor:default;border-color:#ddd}
 #map{height:clamp(300px,48vh,540px);position:relative;overflow:hidden;background:#edf1e8;border-radius:12px}

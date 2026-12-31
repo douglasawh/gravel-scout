@@ -59,6 +59,12 @@ function validate(s) {
   for(const key of ["pr","athletes"]){
     if(Number.isSafeInteger(s[key])&&s[key]>0) result[key]=s[key];
   }
+  if(s.local){
+    const {seconds,count,watts}=s.local;
+    if(!Number.isSafeInteger(seconds)||seconds<5||!Number.isSafeInteger(count)||count<1||
+       (watts!=null&&!range(watts,0,3500)))throw Error("Invalid local effort.");
+    result.local={seconds,count,watts};
+  }
   if(s.heading!=null){
     if(!range(s.heading,0,360)) throw Error("Check heading in degrees.");
     result.heading=s.heading;

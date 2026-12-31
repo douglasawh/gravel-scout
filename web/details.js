@@ -12,6 +12,12 @@
     $("analysisLead").textContent=message+" · "+clock(s.kom-1)+" target · "+watts(s.available)+" available";
     const improvement=s.pr?Math.max(0,s.pr-s.kom+1):null;
     $("analysisPR").textContent=improvement==null?"No personal effort required.":improvement+" seconds to gain from your PR.";
+    if(s.local){
+      const limit=capacity(s.local.seconds,p.watts);
+      const power=s.local.watts!=null?" at "+watts(s.local.watts):"";
+      const used=limit&&s.local.watts!=null?" ("+Math.round(100*s.local.watts/limit)+"% of curve at that duration)":"";
+      $("analysisPR").textContent+=" Fastest estimated local match: "+clock(s.local.seconds)+power+used+". Check GPS alignment.";
+    }
     $("analysisRows").replaceChildren();
     for(const r of sensitivity(s,p,selectedWind)){
       const row=document.createElement("tr");

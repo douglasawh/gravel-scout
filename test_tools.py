@@ -120,3 +120,21 @@ class Tools(unittest.TestCase):
             self.assertEqual(authorize(),"sample")
         self.assertNotIn("fake-secret",output.getvalue())
         self.assertNotIn("temporary",output.getvalue())
+
+    def test_history(self):
+        from history import history
+        path=[[45+i*.0001,-93] for i in range(101)]
+        row=dict(name="North",km=1.112,lat=45,lon=-93,path=path)
+        ride=[(i,p,250) for i,p in enumerate(path)]
+        matched=history([row],[ride,ride])["localEfforts"][0]
+        self.assertEqual(matched["seconds"],100)
+        self.assertEqual(matched["count"],2)
+        self.assertEqual(matched["watts"],250)
+        reverse=[(i,p,250) for i,p in enumerate(reversed(path))]
+        self.assertFalse(history([row],[reverse])["localEfforts"])
+        gap=ride[:40]+ride[65:]
+        self.assertFalse(history([row],[gap])["localEfforts"])
+        detour=[(i,[p[0],p[1]+(.002 if 45<i<55 else 0)],250) for i,p in enumerate(path)]
+        self.assertFalse(history([row],[detour])["localEfforts"])
+        smart=[(2*i,p,250) for i,p in enumerate(path)]
+        self.assertNotIn("watts",history([row],[smart])["localEfforts"][0])

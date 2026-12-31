@@ -167,3 +167,15 @@ Enter your **application client secret** only into the hidden terminal prompt. N
 ## Moving to another browser or host
 
 **Local backup & restore** downloads the whole personal dataset, including rider mass, bike profiles, power settings and GPS traces. Keep this file private. Restore validates the file and requests confirmation before replacing stored profiles and segments. It does not include temporary road layers, weather, ride drafts or credentials. The browser may enforce a storage quota smaller than the import size. If saving fails, a warning appears and the session continues in memory. Download a backup before leaving.
+
+## Have I ridden this segment?
+
+Export your personal segments from the app (including traces), then run the optional local history matcher with cycling FIT files. Use the same virtual environment as the power extractor.
+
+```sh
+.venv/bin/python history.py segments.json /path/to/workouts.zip > history.json
+```
+
+Import the resulting JSON into the same collection. The **History** filter separates candidates with no known effort from those with either a PR or a local match. The fastest local match is labeled separately. Compare shows recorded watts relative to the capacity curve when available. This can highlight segments previously ridden below your best effort. It never changes the KOM or official PR. Import updates only matched rows. Use a fresh export after changing a segment.
+
+This is an approximate regional GPS matcher. It checks a 20 m endpoint neighborhood, direction, traveled distance and shape in order. It skips traces shorter than 100 m and matches under five seconds. Time gaps over ten seconds or abrupt GPS jumps split rides. The fastest match gets average power only for complete one-second records. Parallel paths, stops, sparse traces and duplicate files can skew results. No known effort does not prove a route is new. Outputs include identifying segment fields, elapsed time, match count and optional watts, with no workout tracks, dates or filenames. Keep all exports private.

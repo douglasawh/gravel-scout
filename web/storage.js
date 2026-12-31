@@ -1,19 +1,19 @@
 "use strict";
-if(typeof module!=="undefined") var {validate,durations}=require("./model");
+const backupModel = typeof module!=="undefined" ? require("./model") : {validate,durations};
 
 function checkedBackup(input){
   const p=input?.profile;
   const valid=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
   if(!p||!Array.isArray(input.segments)||!valid(p.mass,20,300)||!valid(p.draft,0,60)
     ||!Array.isArray(p.bikes)||!p.bikes.length||!Number.isInteger(p.active)||p.active<0||p.active>=p.bikes.length
-    ||!Array.isArray(p.watts)||p.watts.length!==durations.length
+    ||!Array.isArray(p.watts)||p.watts.length!==backupModel.durations.length
     ||p.watts.some((w,i)=>!valid(w,1,3500)||(i>0&&w>p.watts[i-1])))throw Error("Invalid backup profile.");
   const bikes=p.bikes.map(b=>{
     if(!b||typeof b.name!=="string"||!b.name.trim()||b.name.length>180||
        !valid(b.kg,1,100)||!valid(b.cda,.1,1.5)||!valid(b.crr,.001,.1))throw Error("Invalid bike profile.");
     return {name:b.name,kg:b.kg,cda:b.cda,crr:b.crr};
   });
-  const segments=input.segments.map(validate);
+  const segments=input.segments.map(backupModel.validate);
   const ids=segments.filter(s=>s.id).map(s=>s.id);
   if(new Set(ids).size!==ids.length) throw Error("Duplicate segment IDs in backup.");
   return {profile:{bikes,active:p.active,mass:p.mass,draft:p.draft,custom:p.custom===true,watts:p.watts.slice()},segments};

@@ -92,3 +92,11 @@ assert.throws(()=>checkedBackup({...backup,profile:{...defaults,draft:120}}));
 assert.throws(()=>checkedBackup({...backup,segments:[{...s,id:1},{...s,id:"1"}]}));
 assert.throws(()=>checkedBackup({...backup,segments:[{...s,path:[[91,10],[0,1]]}]}));
 console.log("Private backup validation passed");
+// Classic browser scripts share a global lexical namespace even when Node modules do not.
+const fs=require("node:fs"),vm=require("node:vm");
+const context=vm.createContext({});
+for(const [,file] of fs.readFileSync("web/index.html","utf8").matchAll(/<script src="([^"]+)"/g)){
+  if(["app.js","weather.js","map.js","details.js"].includes(file))continue;
+  vm.runInContext(fs.readFileSync("web/"+file,"utf8"),context,{filename:file});
+}
+console.log("Shared browser script checks passed");

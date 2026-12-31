@@ -34,6 +34,7 @@ function draw(){
     .map((s,i)=>estimate({...s,i},p,group,selectedWind))
     .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
       && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
+    .filter(s=>!$("historyFilter").selectedIndex || $("historyFilter").selectedIndex===(s.pr||s.local?2:1))
     .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity));
   visible=rows;
   document.dispatchEvent(new Event("shortlist"));
@@ -53,7 +54,7 @@ function draw(){
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
-    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%'+(s.pr?' · PR '+clock(s.pr):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
+    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%'+(s.local?' · Local '+clock(s.local.seconds)+' ('+s.local.count+'×)':'')+(s.pr?' · PR '+clock(s.pr):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
       [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
 }
@@ -80,6 +81,7 @@ function showReal(){
   $("collection").value="real";
   $("surface").value="All";
   $("duration").selectedIndex=0;
+  $("historyFilter").selectedIndex=0;
   $("radius").value=Math.ceil(Math.max(+$("radius").value,...data.segments.map(s=>offset(s.lat,s.lon).dist)));
 }
 function segment(i,seed){
@@ -93,6 +95,7 @@ function segment(i,seed){
     field("id","Strava segment ID (optional)",s.id,null,null,true)+
     (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
       const item=validate({...s,...v,heading:v.heading===""?null:+v.heading,id:v.id||null,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:+v.kom||null});
+      if(item.local && (item.id!==s.id||item.lat!==s.lat||item.lon!==s.lon||item.km!==s.km))delete item.local;
       if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
       data.segments[i??data.segments.length]=item;
       showReal();
@@ -132,6 +135,22 @@ $("file").onchange=async e=>{
     }
     if(file.size>10000000) throw Error("Choose a JSON file under 10 MB.");
     const items=JSON.parse(await file.text());
+    if(Array.isArray(items?.localEfforts)){
+      const updated=data.segments.slice();
+      let count=0;
+      for(const item of items.localEfforts){
+        const matches=updated.map((s,i)=>({s,i})).filter(({s})=>
+          ["id","name","lat","lon","km"].every(key=>(s[key]??null)===(item.segment?.[key]??null)));
+        if(matches.length!==1)continue;
+        const {s,i}=matches[0];
+        updated[i]=validate({...s,local:item});
+        count++;
+      }
+      if(!count)throw Error("No matching local efforts. Check the current segments and source export.");
+      data.segments=updated;
+      showReal();persist();
+      return;
+    }
     if(items?.wattsBySecond){
       $("profile").click();
       let count=0;

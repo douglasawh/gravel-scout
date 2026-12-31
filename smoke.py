@@ -10,6 +10,7 @@ with sync_playwright() as api:
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.set_default_timeout(2500)
     page.goto(Path("web/index.html").resolve().as_uri())
+    assert not errors, errors
     assert page.locator(".scroll").first.locator("tbody tr").count() == 6
     page.set_input_files("#file", {"name":"sample.gpx","mimeType":"application/gpx+xml",
         "buffer":b'<gpx><trk><name>Sample</name><trkseg><trkpt lat="45" lon="-93"><ele>12</ele></trkpt><trkpt lat="45.01" lon="-93"><ele>22</ele></trkpt></trkseg></trk></gpx>'})
@@ -84,6 +85,11 @@ with sync_playwright() as api:
     assert len(root.findall(".//{*}trkseg")) == 2
     page.reload()
     assert page.inner_text("#winner") == "Test"
+    upload({"localEfforts":[{"segment":{"id":None,"name":"Test","lat":45,"lon":-93,"km":1.2},"seconds":130,"watts":210,"count":3}]})
+    page.get_by_text("Local 02:10",exact=False).wait_for()
+    page.select_option("#historyFilter","No known effort")
+    assert "No matching segments" in page.inner_text("#winner")
+    page.select_option("#historyFilter","All")
     upload({"wattsBySecond": {"1": 1200}})
     assert page.input_value("[name=w0]") == "1200"
     page.check("[name=newBike]")
