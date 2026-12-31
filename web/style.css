@@ -55,3 +55,6 @@ canvas{height:100%;width:100%;touch-action:none;cursor:crosshair}
 .legend b:nth-child(3){border-color:#9468ba}
 .legend b:nth-child(4){border-color:#c4344c}
 .legend b:nth-child(5){border-color:#919c9a}
+.windowRow{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:white;padding:12px;border-bottom:1px solid #dce1da}
+#conditions input{max-width:135px}
+#windBadge{font-weight:400}

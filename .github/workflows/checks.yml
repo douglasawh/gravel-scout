@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: node test.js
@@ -19,14 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Build and smoke test with Podman
         run: |
           podman build -t localhost/gravel-scout .
-          podman run -d --name scout -p 127.0.0.1:8080:8080 localhost/gravel-scout
+          podman run --init -d --name scout -p 127.0.0.1:8080:8080 localhost/gravel-scout
           trap 'podman rm -f scout' EXIT
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/ | grep -q 'Gravel Scout'
+          curl --retry 5 --retry-all-errors -fsS http://127.0.0.1:8080/ -o "$RUNNER_TEMP/index.html"
+          grep -q 'Gravel Scout' "$RUNNER_TEMP/index.html"
           curl -fsS http://127.0.0.1:8080/map.js | cmp web/map.js -
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/discover.py)" = 404

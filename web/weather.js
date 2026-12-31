@@ -48,4 +48,53 @@
       $("weatherStatus").textContent=error.message+" Current scenario unchanged. Manual wind is available.";
     }finally{$("forecast").disabled=false;}
   };
+  const localHour=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"America/Chicago"});
+  const results=$("results");
+  function invalidate(){results.replaceChildren();}
+  document.addEventListener("shortlist",invalidate);
+  $("windows").oninput=invalidate;
+  $("compare").onclick=()=>{
+    invalidate();
+    if(!hours.length){results.textContent="Fetch a forecast first.";return;}
+    const first=$("firstHour").valueAsNumber,last=$("lastHour").valueAsNumber;
+    if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||first>last||last>23||
+       [...$("windows").querySelectorAll("input")].some(el=>!el.checkValidity())){
+      results.textContent="Check the start hours and limits.";return;
+    }
+    const optional=id=>$(id).value===""?null:$(id).valueAsNumber;
+    const limits={gust:optional("maxGust"),temp:optional("minTemp"),rain:optional("maxRain")};
+    const group=$("mode").value==="Group";
+    const best=[];
+    const now=Date.now();
+    const starts=hours.map((h,i)=>({i,ms:h.ms,local:Number(localHour.format(h.ms))}))
+      .filter(v=>v.ms>now&&v.local>=first&&v.local<=last);
+    for(const s of visible){
+      if(!s.kom||s.kom>21601||s.surface==="Unknown"||(!s.path&&s.heading==null))continue;
+      let winner=null;
+      for(const start of starts){
+        const series=completeWindow(hours,start.i,s.kom-1,limits);
+        if(!series)continue;
+        const row=estimate(s,p,group,{series});
+        if(row.reserve!=null&&(!winner||row.reserve>winner.reserve))winner={...row,start};
+      }
+      if(winner)best.push(winner);
+    }
+    best.sort((a,b)=>b.reserve-a.reserve);
+    if(!best.length){
+      results.textContent="No complete forecast windows. Check limits, direction, KOM, surface and filters.";return;
+    }
+    const caption=document.createElement("p");
+    caption.textContent="Best modeled starts at "+locationName+" · "+best.length+" of "+visible.length+" visible segments · "+$("mode").value;
+    results.append(caption);
+    for(const row of best){
+      const line=document.createElement("div");
+      line.className="windowRow";
+      const name=document.createElement("strong");
+      name.textContent=row.name;
+      const details=document.createElement("span");
+      details.textContent=clockLocal.format(row.start.ms)+" · "+watts(group?row.assisted:row.solo)+" · "+row.reserve.toFixed(1)+"% reserve";
+      line.append(name,details);
+      results.append(line);
+    }
+  };
 })();

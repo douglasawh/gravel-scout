@@ -129,3 +129,7 @@ STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --starred --page 
 ```
 
 Replace the example ID. Rows flagged private, hazardous or non-Ride are skipped. Details can include personal-best seconds, number of riders and a trace when provided. A matching ID import can fill a missing trace or refresh PR and rider count without overwriting the locally recorded KOM or surface. Exports may contain personal statistics and locations. Never commit them. A successful import does not establish that a course is safe or open.
+
+### Compare forecast start times
+
+After fetching a forecast, open **Compare forecast start times**. Enter the first and last local start hour (inclusive, 0–23). Optionally filter by gusts, temperature and preceding 24-hour precipitation. The comparison ranks each visible effort at its best eligible future whole-hour start, checking limits for every hour of the attempt. Missing readings for enabled limits and incomplete windows are excluded. Each time slot uses the forecast at the single selected location. The comparison splits long efforts across successive winds, distributing target time by trace length at uniform ground speed. The main shortlist remains a single-hour scenario for comparison. Start windows are independent of each other and do not imply a feasible combined itinerary.

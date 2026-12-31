@@ -32,6 +32,19 @@
 </nav>
 <p role="status" id="weatherStatus">Forecasts are optional. Fetch sends the chosen point rounded to 0.01° to Open-Meteo.</p>
 <p id="hourInfo"></p>
+<details id="windows">
+<summary>Compare forecast start times</summary>
+<nav class="controls">
+<label>First start · hour<input type="number" min="0" max="23" value="7" id="firstHour"></label>
+<label>Last start · hour<input type="number" min="0" max="23" value="18" id="lastHour"></label>
+<label>Max gust · km/h<input type="number" min="0" id="maxGust" placeholder="Any"></label>
+<label>Min temp · °C<input type="number" id="minTemp" placeholder="Any"></label>
+<label>Max prior rain/snow · mm<input type="number" min="0" id="maxRain" placeholder="Any"></label>
+<button id="compare" class="primary">Compare starts</button>
+</nav>
+<p>Future whole hours in Minneapolis time. Wind changes each hour of a longer effort. Limits apply to every hour used. Check actual conditions and daylight independently.</p>
+<div id="results" aria-live="polite"></div>
+</details>
 <p>One wind field applies to every candidate. Direction is where the wind comes from (270° = west). A trace takes priority over a manual bearing. Wind excludes entries without a direction from ranking. Forecast wind at 10 m can overstate what reaches a rider. Precipitation includes snow water equivalent and does not predict gravel firmness.</p>
 <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · CC BY 4.0 · Free endpoint for noncommercial use.</p>
 </details>

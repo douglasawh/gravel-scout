@@ -1,5 +1,5 @@
 "use strict";
-if(typeof module!=="undefined") var {relativeDrag}=require("./wind");
+if(typeof module!=="undefined") var {relativeDrag,effortWind}=require("./wind");
 if(typeof module!=="undefined") var {checkedTrace}=require("./geo");
 
 const durations = [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600];
@@ -35,7 +35,7 @@ function estimate(s, profile, group, wind=null) {
   const bike = profile.bikes[profile.active], speed = s.km*1000/t;
   const rolling = s.surface==="Road" ? 0.005 : bike.crr;
   const ground = (profile.mass+bike.kg)*9.81*(rolling+s.grade/100);
-  const airflow=relativeDrag(s,speed,wind);
+  const airflow=wind?.series?effortWind(s,speed,wind.series):relativeDrag(s,speed,wind);
   if(!airflow) return {...base,missingBearing:true};
   const air = 0.5*1.225*bike.cda*airflow.pressure;
   const power = draft => Math.max(0,(ground+air*(1-draft/100))*speed/0.97);
