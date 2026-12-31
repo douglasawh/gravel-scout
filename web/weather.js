@@ -80,7 +80,8 @@
       }
       if(winner)best.push(winner);
     }
-    best.sort((a,b)=>b.reserve-a.reserve);
+    best.sort((a,b)=>($("terrainMode").selectedIndex===0?
+      Number(a.terrain==="Small field")-Number(b.terrain==="Small field"):0)||b.reserve-a.reserve);
     if(!best.length){
       results.textContent="No complete forecast windows. Check limits, direction, KOM, surface and filters.";return;
     }

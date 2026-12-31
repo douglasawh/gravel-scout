@@ -9,7 +9,9 @@ const defaults = {
   bikes:[{name:"Otso Warakin Ti",kg:11,cda:0.36,crr:0.009}], active:0
 };
 
-function capacity(t, watts) {
+const defaultDurations=durations;
+function capacity(t, watts, durations = defaultDurations) {
+  if(t<durations[0])return null;
   const i = durations.findIndex(d=>d>=t);
   if (i<0 || t<1) return null;
   if (!i) return watts[0];
@@ -30,8 +32,8 @@ function offset(lat, lon) {
 function estimate(s, profile, group, wind=null) {
   const base = {...s,...offset(s.lat,s.lon),reserve:null};
   if (!s.kom || s.surface==="Unknown") return base;
-  const t = s.kom-1, available = capacity(t,profile.watts);
-  if (!available) return base;
+  const t = s.kom-1, available = capacity(t,profile.watts,profile.seconds);
+  if (!available) return {...base,outsideCurve:true};
   const bike = profile.bikes[profile.active], speed = s.km*1000/t;
   const rolling = s.surface==="Road" ? 0.005 : bike.crr;
   const ground = (profile.mass+bike.kg)*9.81*(rolling+s.grade/100);
@@ -62,6 +64,8 @@ function validate(s) {
   if(["Priority","Held","Skip"].includes(s.status))result.status=s.status;
   if(typeof s.notes==="string"&&s.notes.trim())result.notes=s.notes.slice(0,500);
   if(typeof s.checked==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.checked))result.checked=s.checked;
+  if(range(s.gain,0,100000))result.gain=s.gain;
+  if(range(s.ramp,0,1000))result.ramp=s.ramp;
   if(s.local){
     const {seconds,count,watts}=s.local;
     if(!Number.isSafeInteger(seconds)||seconds<5||!Number.isSafeInteger(count)||count<1||

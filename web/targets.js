@@ -39,3 +39,17 @@ function filterRows(rows,options){
   return filtered;
 }
 if(typeof module!=="undefined")module.exports={parseTime,parseId,filterRows};
+
+// Never turn an unknown field size into a low-competition exception.
+function terrainTag(s,limit=1,riders=25){
+  const hilly=Math.abs(s.grade)>limit || s.gain>s.km*limit*10 || s.ramp>3;
+  if(!hilly)return s.gain==null?"Average grade only":"Within terrain limits";
+  return s.athletes>0&&s.athletes<=riders?"Small field":"Outside limits";
+}
+function segmentIds(text){
+  const ids=new Set();
+  for(const m of text.matchAll(/(?:https?:\/\/(?:www\.)?strava\.com)?\/segments\/([1-9]\d{0,15})(?!\d)/gi))ids.add(m[1]);
+  for(const line of text.split(/\r?\n/))if(/^[1-9]\d{0,15}$/.test(line.trim()))ids.add(line.trim());
+  return [...ids];
+}
+if(typeof module!=="undefined")Object.assign(module.exports,{terrainTag,segmentIds});

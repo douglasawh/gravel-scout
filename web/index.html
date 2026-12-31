@@ -20,6 +20,23 @@
 <label>History<select id="historyFilter"><option>All</option><option>No known effort</option><option>PR or local match</option></select></label>
 <label>Radius · km<input type="number" id="radius" min="1" max="20016" value="80"></label>
 </nav>
+<details id="terrain">
+<summary>Terrain & competition <span id="terrainSummary"></span></summary>
+<nav class="controls">
+<label>Terrain<select id="terrainMode"><option>Flat + small fields</option><option>Flat only</option><option>All terrain</option></select></label>
+<label>Max absolute grade (%)<input type="number" id="gradeLimit" min="0" max="40" step=".1" value="1"></label>
+<label>Small field up to (riders)<input type="number" id="fieldLimit" min="0" max="1000000" value="25"></label>
+</nav>
+<p>1% allows 10 m of ascent per km when gain is available. GPX climbs steeper than 3% over 250 m also count as hilly. Average grade alone can hide rollers. Missing rider counts never qualify for an exception. Use All terrain to edit hidden entries.</p>
+</details>
+<details id="records">
+<summary>Match KOM & top-ten lists</summary>
+<p>Paste segment links from a results list, or one numeric segment ID per line. Only existing personal segments with matching Strava IDs will change. Held records stay out of Active. Top tens become Priority unless already Held or Skip.</p>
+<label>List<select id="resultKind"><option>Held</option><option>Priority</option></select></label>
+<label>Segment links<textarea id="resultLinks" rows="3"></textarea></label>
+<button id="matchRecords">Review matches</button>
+<p id="matchInfo" role="status"></p>
+</details>
 <details id="refine">
 <summary>Filter & sort targets <span id="filterBadge"></span></summary>
 <nav class="controls">

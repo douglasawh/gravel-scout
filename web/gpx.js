@@ -17,8 +17,26 @@ function gpxCandidate(xml,fileName){
   let meters=0;
   for(let i=1;i<path.length;i++) meters+=leg(path[i-1],path[i]).m;
   if(meters<1||meters>1e6)throw Error("Check GPX length.");
+  const elevations=points.map(elevation);
+  const profile={};
+  if(elevations.every(Number.isFinite)){
+    let ascent=0,ramp=0,j=0;
+    const dist=[0];
+    for(let i=1;i<path.length;i++){
+      dist.push(dist[i-1]+leg(path[i-1],path[i]).m);
+      ascent+=Math.max(0,elevations[i]-elevations[i-1]);
+      const start=dist[i]-250;
+      if(start<0)continue;
+      while(j+1<i&&dist[j+1]<=start)j++;
+      const fraction=(start-dist[j])/(dist[j+1]-dist[j]);
+      const baseline=elevations[j]+fraction*(elevations[j+1]-elevations[j]);
+      ramp=Math.max(ramp,(elevations[i]-baseline)/2.5);
+    }
+    profile.gain=+ascent.toFixed(1);
+    profile.ramp=+ramp.toFixed(2);
+  }
   const name=(track?run.parentNode:run).getElementsByTagNameNS("*","name")[0]?.textContent?.trim();
-  return {name:(name||fileName.replace(/\.gpx$/i,"")).slice(0,180),path,
+  return {...profile,name:(name||fileName.replace(/\.gpx$/i,"")).slice(0,180),path,
     lat:path[0][0],lon:path[0][1],km:+(meters/1000).toFixed(3),surface:"Unknown",
     grade:Number.isFinite(gain)?+(100*gain/meters).toFixed(2):null};
 }

@@ -27,6 +27,8 @@ def candidates(payload):
         polyline = row.get("points") or (row.get("map") or {}).get("polyline")
         if polyline:
             item["points"] = polyline
+        if row.get("total_elevation_gain") is not None:
+            item["gain"] = row["total_elevation_gain"]
         stats = row.get("athlete_segment_stats") or {}
         if stats.get("pr_elapsed_time"):
             item["pr"] = stats["pr_elapsed_time"]

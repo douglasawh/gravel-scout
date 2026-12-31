@@ -10,7 +10,7 @@ function finishTime(s,profile,group,wind){
     return row.reserve!=null && row.reserve>=0;
   };
   let lower=0;
-  for(const upper of [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600]){
+  for(const upper of profile.seconds||[1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600]){
     if(!passes(upper)){lower=upper;continue;}
     let hi=upper;
     while(hi-lower>1){

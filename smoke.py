@@ -124,6 +124,16 @@ with sync_playwright() as api:
     page.once("dialog",lambda d:d.accept())
     page.set_input_files("#restoreFile",{"name":"backup.json","mimeType":"application/json","buffer":json.dumps(private).encode()})
     page.get_by_role("heading",name="Restored").wait_for()
+    upload({"format":"scout-power-1","name":"Sample curve","seconds":[5,12,20,300],"watts":[990,840,740,300],"massKg":78,"sources":["Imported"]*3+["Estimated"]})
+    assert page.input_value("[name=w1]")=="840"
+    page.click("text=Save changes")
+    page.reload()
+    assert "Sample curve" in page.inner_text("#lead")
+    assert page.locator("#curveInputs div").count()==4
+    page.click("#terrain summary")
+    page.select_option("#collection","demo")
+    page.select_option("#terrainMode","Flat only")
+    assert "Old mill grade" not in page.locator("tbody").first.inner_text()
     page.set_viewport_size({"width": 390, "height": 850})
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert not errors, errors

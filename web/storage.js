@@ -4,9 +4,12 @@ const backupModel = typeof module!=="undefined" ? require("./model") : {validate
 function checkedBackup(input){
   const p=input?.profile;
   const valid=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
+  const times=p?.seconds??backupModel.durations;
+  if(!Array.isArray(times)||times.length<2||times.length>100||
+    times.some((t,i)=>!Number.isInteger(t)||t<1||t>21600||(i&&t<=times[i-1])))throw Error("Invalid power durations.");
   if(!p||!Array.isArray(input.segments)||!valid(p.mass,20,300)||!valid(p.draft,0,60)
     ||!Array.isArray(p.bikes)||!p.bikes.length||!Number.isInteger(p.active)||p.active<0||p.active>=p.bikes.length
-    ||!Array.isArray(p.watts)||p.watts.length!==backupModel.durations.length
+    ||!Array.isArray(p.watts)||p.watts.length!==times.length
     ||p.watts.some((w,i)=>!valid(w,1,3500)||(i>0&&w>p.watts[i-1])))throw Error("Invalid backup profile.");
   const bikes=p.bikes.map(b=>{
     if(!b||typeof b.name!=="string"||!b.name.trim()||b.name.length>180||
@@ -17,9 +20,11 @@ function checkedBackup(input){
   const ids=segments.filter(s=>s.id).map(s=>s.id);
   if(new Set(ids).size!==ids.length) throw Error("Duplicate segment IDs in backup.");
   const profile={bikes,active:p.active,mass:p.mass,draft:p.draft,custom:p.custom===true,watts:p.watts.slice()};
+  if(p.seconds)profile.seconds=times.slice();
+  if(typeof p.curveName==="string")profile.curveName=p.curveName.slice(0,80);
   if(p.sources!=null){
     if(!Array.isArray(p.sources)||p.sources.length!==p.watts.length||
-       !p.sources.every(v=>["Imported","Manual","Example","Unverified"].includes(v)))throw Error("Invalid curve labels.");
+       !p.sources.every(v=>["Imported","Estimated","Manual","Example","Unverified"].includes(v)))throw Error("Invalid curve labels.");
     profile.sources=p.sources.slice();
   }
   return {profile,segments};

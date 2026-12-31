@@ -228,3 +228,13 @@ Download a regional file such as [Minnesota from Geofabrik](https://download.geo
 Open either output with **Open OSM JSON**. The first example searches a box extending about 40 km in each direction from North Loop. The second shows how to prepare a detailed layer around a different center. Substitute the center of your chosen area. The command reads the regional file locally and can require significant memory for its node index. It preserves whole intersecting ways, so some geometry extends outside the requested box. Ways missing coordinates are skipped. Lower the half-width if the output exceeds 25 MB or the browser's matcher reports too many edges. No map tiles are bundled.
 
 Only use the gravel-only layer for discovery. Load a smaller full extract for surface classification and ride planning. These layers are OSM-derived data under ODbL. Keep the attribution and review the [license](https://www.openstreetmap.org/copyright) before redistributing.
+
+## Terrain and results lists
+
+**Terrain & competition** defaults to an absolute grade within 1%, with steeper exceptions for known fields of 25 riders or fewer. Change these cutoffs or select Flat only or All terrain. The same grade limit checks total gain when present (10 m/km at 1%). Continuous GPX elevations also flag rises over 3% across 250 m ending at a recorded sample. Noise can inflate gain, and sparse or missing elevation can hide ramps. Small fields follow ordinary candidates in the shortlist and forecast comparison. Rider count alone does not indicate record difficulty.
+
+**Match KOM & top-ten lists** accepts copied segment links or one ID per line. Import the corresponding segments first. Paste the held list as Held and the top-ten list as Priority. Only matched personal entries change, after confirmation. Priority preserves Held and Skip. Unmatched IDs are listed for later lookup. Use All terrain, All statuses and Fit results to inspect mapped records.
+
+## Custom power durations
+
+Import a JSON object with format `scout-power-1`, a name, optional massKg, and parallel arrays seconds, watts and sources. Use increasing whole seconds from 1 to 21600, nonincreasing positive watts and source labels Imported, Manual or Estimated. A custom curve replaces the previous curve after review. The app interpolates watts on log time only between supplied points. Uncovered durations stay unranked. Existing segments and bikes are preserved. Keep a backup when switching between seasonal and lifetime curves.

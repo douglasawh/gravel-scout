@@ -15,7 +15,7 @@
     if(s.checked)$("analysisPR").textContent+=" Record checked "+s.checked+".";
     if(s.notes)$("analysisPR").textContent+=" "+s.notes;
     if(s.local){
-      const limit=capacity(s.local.seconds,activeProfile().watts);
+      const limit=capacity(s.local.seconds,activeProfile().watts,p.seconds);
       const power=s.local.watts!=null?" at "+watts(s.local.watts):"";
       const used=limit&&s.local.watts!=null?" ("+Math.round(100*s.local.watts/limit)+"% of curve at that duration)":"";
       $("analysisPR").textContent+=" Fastest estimated local match: "+clock(s.local.seconds)+power+used+". Check GPS alignment.";
