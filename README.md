@@ -4,6 +4,20 @@ Compare solo and group-assisted Strava KOM targets, from a flying sprint to six 
 
 **The included examples are fictional.** The power curve, mass, aerodynamic drag, rolling resistance and draft settings are placeholders. Replace them before evaluating real segments.
 
+[![Checks](https://github.com/douglasawh/gravel-scout/actions/workflows/checks.yml/badge.svg)](https://github.com/douglasawh/gravel-scout/actions/workflows/checks.yml)
+
+## Choose a starting point
+
+| Goal | Start here |
+| --- | --- |
+| Find gravel without a Strava token | [OpenStreetMap search](#start-from-gravel-roads-without-an-account) |
+| Check a route or import starred segments | [GPX and Strava imports](#additional-imports) · [Local sign-in](#optional-local-strava-sign-in) |
+| Rank with measured power | [Cycling FIT data](#optional-garmin-or-trainingpeaks-power-data) · [Workout ZIPs](#training-export-shortcuts) |
+| Separate new targets from past efforts | [Local history](#have-i-ridden-this-segment) |
+| Compare wind and early-season conditions | [Forecast hours](#compare-forecast-start-times) · [Surface sensitivity](#compare-a-target-and-export-results) |
+| Combine efforts on one ride | [Plan and export a draft](#multi-segment-ride-drafts) |
+| Move to a new machine | [Private backup](#moving-to-another-browser-or-host) |
+
 ## Run locally
 
 Open `web/index.html` directly, or use a consistent local origin for browser storage.
@@ -18,7 +32,7 @@ Open [localhost:8080](http://127.0.0.1:8080). For Podman, use these commands ins
 
 ```sh
 podman build -t localhost/gravel-scout .
-podman run --rm -p 127.0.0.1:8080:8080 localhost/gravel-scout
+podman run --rm --init -p 127.0.0.1:8080:8080 localhost/gravel-scout
 ```
 
 Only serve the web directory. Keep ride files and tokens outside it. The UI uses browser local storage with no telemetry or server database. Remote map tiles, roads and weather are opt-in. Switching browsers or origins gives you separate data. Export segments periodically. Rider and bike settings stay in your browser and are excluded from segment exports. The development server is intended for local use.
@@ -42,7 +56,7 @@ unset STRAVA_ACCESS_TOKEN
 
 The standard-library CLI makes one [Explore request](https://developers.strava.com/docs/reference/#api-Segments-exploreSegments) for a box extending roughly 40 km each way. Override the center with `--lat` and `--lon`. The API returns at most ten matches and may favor popular paved roads. It does not provide a complete gravel inventory. No scraping, leaderboard sync or token refresh is included.
 
-Choose **Import JSON**. Imported candidates start as Unknown. Follow each segment link, then edit to verify the surface and KOM. Existing IDs are preserved when reimporting. An alternative is to supply your own JSON array following this fictional example.
+Choose **Import JSON / GPX**. Imported candidates start as Unknown. Follow each segment link, then edit to verify the surface and KOM. Existing IDs are preserved when reimporting. An alternative is to supply your own JSON array following this fictional example.
 
 ```json
 [{"name":"Example","lat":45.12,"lon":-93.52,"km":3.25,"grade":0.4,"surface":"Gravel","kom":310}]
@@ -52,7 +66,7 @@ Surface accepts Gravel, Road or Unknown. Optional id is a numeric Strava segment
 
 ### Optional Garmin or TrainingPeaks power data
 
-Unzip trusted exports locally. Select only cycling FIT or FIT.GZ files from a representative period. Exclude running power and suspect meter data. With Python 3.10+ run
+Use a trusted workout ZIP or a local directory. Select only cycling FIT or FIT.GZ files from a representative period. Exclude running power and suspect meter data. With Python 3.10+ run
 
 ```sh
 python3 -m venv .venv
@@ -77,7 +91,7 @@ The default model assumes still air, a rolling start and constant average grade.
 
 ## Development
 
-Run `node test.js` and `python3 -m unittest`. For the optional browser test, install Playwright in a virtual environment, run `python -m playwright install chromium` and then `python smoke.py`. The test uses synthetic data only.
+Run `node test.js` and `python3 -m unittest`. For the optional browser test, install Playwright in a virtual environment, run `python -m playwright install chromium` and then `python smoke.py` and `python map_smoke.py`. These browser tests use synthetic data and intercept external requests. The CI container check serves the UI on loopback and confirms that Python source stays outside the document root.
 
 Licensed under AGPL-3.0-only. Contributions should keep credentials and athlete data local.
 
