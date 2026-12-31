@@ -138,3 +138,43 @@ class Tools(unittest.TestCase):
         self.assertFalse(history([row],[detour])["localEfforts"])
         smart=[(2*i,p,250) for i,p in enumerate(path)]
         self.assertNotIn("watts",history([row],[smart])["localEfforts"][0])
+
+    def test_osm_box(self):
+        from osm_extract import bounds, intersects
+        box=bounds(45,-93,1)
+        self.assertTrue(intersects((45,-94),(45,-92),box))
+        self.assertTrue(intersects((45,-93),(45,-93),box))
+        self.assertFalse(intersects((44,-94),(44,-92),box))
+        self.assertFalse(intersects((45,-92),(46,-93),box))
+        with self.assertRaises(ValueError):
+            bounds(95,0,10)
+
+    def test_osm_file(self):
+        import importlib.util
+        if not importlib.util.find_spec("osmium"):
+            self.skipTest("install osmium for local extract test")
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from osm_extract import build,bounds
+        fixture="""<osm version="0.6">
+          <node id="1" lat="45" lon="-93.01"/>
+          <node id="2" lat="45" lon="-92.99"/>
+          <node id="3" lat="45.002" lon="-92.99"/>
+          <way id="10"><nd ref="1"/><nd ref="2"/>
+          <tag k="highway" v="track"/><tag k="surface" v="gravel"/>
+          <tag k="access:conditional" v="private @ (winter)"/></way>
+          <way id="11"><nd ref="2"/><nd ref="3"/>
+          <tag k="highway" v="unclassified"/><tag k="surface" v="asphalt"/></way>
+        </osm>"""
+        with TemporaryDirectory() as directory:
+            path=Path(directory)/"roads.osm"
+            path.write_text(fixture)
+            box=bounds(45,-93,2)
+            full=json.loads(build(path,box,False))
+            self.assertEqual(len(full["elements"]),2)
+            self.assertEqual(full["elements"][1]["nodes"],[2,3])
+            filtered=json.loads(build(path,box,True))
+            self.assertEqual(len(filtered["elements"]),1)
+            self.assertIn("access:conditional",filtered["elements"][0]["tags"])
+            self.assertTrue(filtered["scout"]["gravelOnly"])

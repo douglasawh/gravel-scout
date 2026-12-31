@@ -33,7 +33,7 @@ with sync_playwright() as api:
                                        "buffer": json.dumps(value).encode()})
 
     upload([dict(name="Test", lat=45, lon=-93, path=[[45,-93],[45.01,-93]], km=1.2, grade=0, surface="Unknown", kom=None)])
-    page.click("text=Edit")
+    page.get_by_role("button",name="Edit",exact=True).click()
     page.fill("[name=kom]", "2:05")
     page.select_option("[name=status]", "Priority")
     page.fill("[name=notes]", "spring gravel")

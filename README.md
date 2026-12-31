@@ -11,6 +11,7 @@ Compare solo and group-assisted Strava KOM targets, from a flying sprint to six 
 | Goal | Start here |
 | --- | --- |
 | Find gravel without a Strava token | [OpenStreetMap search](#start-from-gravel-roads-without-an-account) |
+| Search locally across a wider area | [Regional OSM extract](#wider-offline-search-with-a-regional-extract) |
 | Check a route or import starred segments | [GPX and Strava imports](#additional-imports) · [Local sign-in](#optional-local-strava-sign-in) |
 | Rank with measured power | [Cycling FIT data](#optional-garmin-or-trainingpeaks-power-data) · [Workout ZIPs](#training-export-shortcuts) |
 | Separate new targets from past efforts | [Local history](#have-i-ridden-this-segment) |
@@ -213,3 +214,17 @@ In **Filter & sort targets**, search notes, name or ID. Select **Needs group** t
 Open **Power curve & gravel conditions**. Imported, manually changed and example watts are labeled separately. Older saved curves without a source history are marked unverified. The plot places each visible target at its required watts and record-minus-one-second duration. Extremely high demands are clipped to the top of the chart. Hover for the value.
 
 Choose firmer or looser gravel to rerank the list without editing your saved bike. The available-power percentage lets you test scenarios such as 90% of measured peak power. It does not estimate fatigue. The comparison dialog varies rolling resistance around your current selection. Reset restores the active bike coefficient and 100% power. Scenario settings are temporary and included in ranking CSV reports.
+
+## Wider offline search with a regional extract
+
+Download a regional file such as [Minnesota from Geofabrik](https://download.geofabrik.de/north-america/us/minnesota.html). Keep it outside the repository. Install [pyosmium](https://docs.osmcode.org/pyosmium/latest/) in your local virtual environment. The following commands assume you named the file minnesota-latest.osm.pbf and saved it in Downloads.
+
+```sh
+.venv/bin/python -m pip install osmium
+.venv/bin/python osm_extract.py ~/Downloads/minnesota-latest.osm.pbf --km 40 --gravel-only > scouting.json
+.venv/bin/python osm_extract.py ~/Downloads/minnesota-latest.osm.pbf --lat 45.03 --lon -93.77 --km 5 > roads.json
+```
+
+Open either output with **Open OSM JSON**. The first example searches a box extending about 40 km in each direction from North Loop. The second shows how to prepare a detailed layer around a different center. Substitute the center of your chosen area. The command reads the regional file locally and can require significant memory for its node index. It preserves whole intersecting ways, so some geometry extends outside the requested box. Ways missing coordinates are skipped. Lower the half-width if the output exceeds 25 MB or the browser's matcher reports too many edges. No map tiles are bundled.
+
+Only use the gravel-only layer for discovery. Load a smaller full extract for surface classification and ride planning. These layers are OSM-derived data under ODbL. Keep the attribution and review the [license](https://www.openstreetmap.org/copyright) before redistributing.

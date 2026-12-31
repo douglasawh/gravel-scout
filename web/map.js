@@ -211,7 +211,8 @@
     const file=e.target.files[0];if(!file)return;
     try {
       if(file.size>25000000) throw Error("Choose a file below 25 MB");
-      load(JSON.parse(await file.text()));
+      const payload=JSON.parse(await file.text());
+      load(payload,payload?.scout?.gravelOnly===true);
       fit(roads.flatMap(r=>r.path));
     } catch(err){$("osmStatus").textContent=err.message;}
     e.target.value="";
