@@ -12,6 +12,24 @@ class Tools(unittest.TestCase):
         self.assertIsNone(item["kom"])
         self.assertEqual(item["surface"], "Unknown")
 
+    def test_record_import(self):
+        row = dict(name="Test", start_latlng=[45, -93], average_grade=1, id=42, distance=100,
+                   athlete_segment_stats={"pr_elapsed_time": 124})
+        for value, seconds in [(" 2:01 ", 121), ("50:03", 3003), ("1:03:32", 3812),
+                               ("23s", 23), (100, 100), ("24:00:00", 86400)]:
+            with self.subTest(value=value):
+                item, = candidates(dict(row, xoms=dict(kom=value, overall="1:00", qom="1:10")))
+                self.assertEqual(item["kom"], seconds)
+                self.assertEqual(item["komSource"], "strava")
+                self.assertEqual(item["pr"], 124)
+        for xoms in [None, [], "2:01", {"overall": "1:00", "qom": "1:10"}] + [
+                {"kom": v} for v in (None, True, 1, 2.5, "", "-5", "2:1", "1:60",
+                                     "1:61:00", "24:00:01", "0:00", "unknown")]:
+            with self.subTest(xoms=xoms):
+                item, = candidates([dict(row, xoms=xoms)])
+                self.assertIsNone(item["kom"])
+                self.assertNotIn("komSource", item)
+
     def test_power(self):
         self.assertEqual(peaks(enumerate([100, 200, 300, 400, 500, 600])), {1: 600, 5: 400})
         self.assertEqual(peaks(enumerate([100, 100, 0, 100, 100]))[5], 80)

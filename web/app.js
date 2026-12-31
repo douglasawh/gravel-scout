@@ -241,8 +241,8 @@ function draw(){
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.outsideCurve?"Outside curve":s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
-    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'% · '+s.terrain+(s.local?' · Local '+clock(s.local.seconds)+' ('+s.local.count+'×)':'')+(s.pr?' · PR '+clock(s.pr):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
-      [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available)+(s.source?"<span>"+escapeText(s.source)+"</span>":""),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
+    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'% · '+s.terrain+(s.local?' · Local '+clock(s.local.seconds)+' ('+s.local.count+'×)':'')+(s.pr?' · PR '+clock(s.pr)+recordGap(s.pr,s.kom):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
+      [s.km+" km",clock(s.kom)+(s.komSource==="strava"?"<span>Strava</span>":""),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available)+(s.source?"<span>"+escapeText(s.source)+"</span>":""),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
 }
 $("strategy").onchange=()=>{
@@ -340,7 +340,9 @@ function segment(i,seed){
     '<label>KOM last checked<input type="date" name="checked" value="'+escapeText(s.checked||"")+'"></label></div>'+
     '<label>Notes<textarea name="notes" maxlength="500" rows="2">'+escapeText(s.notes||"")+'</textarea></label>'+
     (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
-      const item=validate({...s,...v,gain:v.gain===""?null:+v.gain,heading:v.heading===""?null:+v.heading,id:parseId(v.id),km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:parseTime(v.kom),pr:parseTime(v.pr),athletes:+v.athletes||null});
+      const kom=parseTime(v.kom),id=parseId(v.id);
+      const komSource=kom===s.kom && id===s.id?s.komSource:undefined;
+      const item=validate({...s,...v,komSource,gain:v.gain===""?null:+v.gain,heading:v.heading===""?null:+v.heading,id,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom,pr:parseTime(v.pr),athletes:+v.athletes||null});
       if(item.local && (item.id!==s.id||item.lat!==s.lat||item.lon!==s.lon||item.km!==s.km))delete item.local;
       if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
       data.segments[i??data.segments.length]=item;
@@ -485,15 +487,7 @@ $("file").onchange=async e=>{
     const known=new Map(data.segments.map(s=>[key(s),s]));
     for(const s of items.map(validate)){
       const prior=known.get(key(s));
-      if(!prior) known.set(key(s),s);
-      else {
-        const combined={...prior};
-        if(!prior.path && s.path) combined.path=s.path;
-        if(s.pr) combined.pr=s.pr;
-        if(s.athletes) combined.athletes=s.athletes;
-        if(s.gain!=null)combined.gain=s.gain;
-        known.set(key(s),validate(combined));
-      }
+      known.set(key(s),prior?mergeSegment(prior,s):s);
     }
     data.segments=[...known.values()];
     showReal();persist();

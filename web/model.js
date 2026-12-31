@@ -81,6 +81,21 @@ function estimate(s, profile, group, wind=null, record=s.kom) {
     reserve:required>0 ? 100*(1-required/available) : null};
 }
 
+// Both rows have already passed validation and matched by segment ID.
+function mergeSegment(prior,incoming){
+  const result={...prior};
+  if(!prior.path && incoming.path) result.path=incoming.path;
+  for(const key of ["pr","athletes","gain"]){
+    if(incoming[key]!=null) result[key]=incoming[key];
+  }
+  if(incoming.komSource==="strava" && (!prior.kom || prior.komSource==="strava")){
+    result.kom=incoming.kom;
+    result.komSource="strava";
+    delete result.checked;
+  }
+  return validate(result);
+}
+
 function validate(s) {
   const range = (v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
   if (!s || typeof s.name!=="string" || !s.name.trim() || s.name.length>180 ||
@@ -98,6 +113,7 @@ function validate(s) {
   if(["Priority","Held","Skip"].includes(s.status))result.status=s.status;
   if(typeof s.notes==="string"&&s.notes.trim())result.notes=s.notes.slice(0,500);
   if(typeof s.checked==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.checked))result.checked=s.checked;
+  if(kom && !result.checked && s.komSource==="strava")result.komSource="strava";
   if(range(s.gain,0,100000))result.gain=s.gain;
   if(range(s.ramp,0,1000))result.ramp=s.ramp;
   if(s.surface==="Gravel"&&["Smooth","Mixed","Rough"].includes(s.texture))result.texture=s.texture;
@@ -127,4 +143,4 @@ function frcEstimate(requiredW,t,cp){
   const usedKj=Math.max(0,(requiredW-cp.mftp)*t/1000);
   return {usedKj,pct:100*usedKj/cp.frcKj,overMftp:requiredW>cp.mftp};
 }
-if (typeof module!=="undefined") module.exports={starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};
+if (typeof module!=="undefined") module.exports={mergeSegment,starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};

@@ -147,7 +147,14 @@ STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --segment 123456 
 STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --starred --page 1 > starred.json
 ```
 
-Replace the example ID. Rows flagged private, hazardous or non-Ride are skipped. Details can include personal-best seconds, number of riders and a trace when provided. A matching ID import can fill a missing trace or refresh PR and rider count without overwriting the locally recorded KOM or surface. Exports may contain personal statistics and locations. Never commit them. A successful import does not establish that a course is safe or open.
+Replace the example ID. Rows flagged private, hazardous or non-Ride are skipped. Details can include personal-best seconds, number of riders and a trace when provided. A matching ID import can fill a missing trace or refresh PR and rider count while preserving the local surface.
+
+For a record lookup, use `--segment` with a segment ID or URL. The importer reads the optional `xoms.kom` field when present and prints the result to stderr so redirected stdout stays valid JSON. This field is undocumented and may be missing, especially in Explore or starred results. The importer never substitutes the overall record, QOM or personal best.
+
+Use **Import JSON / GPX** to load the file. A Strava time fills an empty KOM or refreshes a previous Strava time on the same ID. Missing or invalid times leave saved records alone. Changing the KOM manually or setting **KOM last checked** protects it from refreshes. Clear the time to allow the next import to fill it again.
+
+For a PR or possible Top 10 match, the cycling table compares that effort with the saved record. For example, 2:04 against 2:01 is 3 seconds behind and takes a 4-second improvement to win outright. Check the segment and current record on Strava before planning an attempt.
+Exports may contain personal statistics and locations. Never commit them. A successful import does not establish that a course is safe or open.
 
 ### Compare forecast start times
 

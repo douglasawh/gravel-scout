@@ -81,11 +81,17 @@ function parsePlacements(input){
 function placementIndex(rows,sport){
   return recordIndex(rows.filter(r=>r.sport===sport));
 }
+function recordGap(seconds,kom){
+  if(!kom || !seconds)return "";
+  const gap=seconds-kom;
+  if(gap<0)return " · Faster than saved record by "+(-gap)+" s · Verify record";
+  return (gap?" · "+gap+" s behind":" · Tied")+" · "+(gap+1)+" s to gain for outright lead";
+}
 function placementLabel(r,kom){
   if(!r)return "";
   const time=[Math.floor(r.seconds/3600),Math.floor(r.seconds/60)%60,r.seconds%60]
     .map(t=>String(t).padStart(2,"0")).join(":").replace(/^00:/,"");
   return " · Possible #"+r.rank+" · "+time+" ("+r.date+")"+
-    (kom?" · "+Math.max(0,r.seconds-kom+1)+" s to gain vs saved record":"");
+    recordGap(r.seconds,kom);
 }
-if(typeof module!=="undefined")Object.assign(module.exports,{checkedPlacements,parsePlacements,placementIndex,placementLabel});
+if(typeof module!=="undefined")Object.assign(module.exports,{checkedPlacements,parsePlacements,placementIndex,placementLabel,recordGap});
