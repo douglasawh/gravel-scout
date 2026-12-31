@@ -1,7 +1,10 @@
-"""Compute peak mean power from unzipped cycling FIT files sampled at 1 Hz."""
+"""Compute peak mean power from cycling FIT files or ZIP archives sampled at 1 Hz."""
 import argparse
 import gzip
 import json
+import io
+import zipfile
+from datetime import date, datetime, timezone
 from pathlib import Path
 import sys
 
@@ -30,35 +33,115 @@ def peaks(samples):
     return {t: round(total/t) for t, total in result.items()}
 
 
-def records(path):
+MAX_FILE = 64 * 1024 * 1024
+MAX_TOTAL = 4 * 1024 * 1024 * 1024
+
+
+def read_fit(source, name):
+    """Limit expansion of compressed input and never extract archive paths."""
+    if name.lower().endswith(".gz"):
+        source = gzip.GzipFile(fileobj=source, mode="rb")
+    content = source.read(MAX_FILE + 1)
+    if len(content) > MAX_FILE:
+        raise ValueError("FIT file exceeds 64 MiB")
+    return content
+
+
+def inputs(path):
+    if path.is_file() and path.suffix.lower() == ".zip":
+        total = 0
+        with zipfile.ZipFile(path) as archive:
+            for info in archive.infolist():
+                if info.is_dir() or not info.filename.lower().endswith((".fit", ".fit.gz")):
+                    continue
+                if info.file_size > MAX_FILE:
+                    raise ValueError("ZIP member exceeds 64 MiB")
+                with archive.open(info) as source:
+                    raw = read_fit(source, info.filename)
+                total += len(raw)
+                if total > MAX_TOTAL:
+                    raise ValueError("Select a smaller export (4 GiB expanded FIT limit)")
+                yield raw
+    else:
+        for file in (path.rglob("*") if path.is_dir() else [path]):
+            if file.is_file() and file.name.lower().endswith((".fit", ".fit.gz")):
+                with file.open("rb") as source:
+                    yield read_fit(source, file.name)
+
+
+def decode(raw, since=None, until=None):
     import fitdecode
-    opener = gzip.open if path.name.lower().endswith(".gz") else open
-    with opener(path, "rb") as source, fitdecode.FitReader(source) as reader:
+    samples, sports = [], set()
+    with fitdecode.FitReader(io.BytesIO(raw)) as reader:
         for frame in reader:
-            if isinstance(frame, fitdecode.FitDataMessage) and frame.name == "record":
-                timestamp = frame.get_value("timestamp", fallback=None)
-                if timestamp is not None:
-                    yield int(timestamp.timestamp()), frame.get_value("power", fallback=None)
+            if not isinstance(frame, fitdecode.FitDataMessage):
+                continue
+            if frame.name in ("session", "sport"):
+                sport = frame.get_value("sport", fallback=None)
+                if sport is not None:
+                    sports.add(sport)
+            if frame.name == "record":
+                stamp = frame.get_value("timestamp", fallback=None)
+                if stamp is not None:
+                    ts = int(stamp.timestamp())
+                    if since is not None and ts < since:
+                        continue
+                    if until is not None and ts >= until:
+                        continue
+                    samples.append((ts, frame.get_value("power", fallback=None)))
+    # Mixed sports are excluded. Missing sport is allowed for cycling-only exports.
+    if sports and not sports.issubset({"cycling", 2}):
+        return []
+    return samples
+
+
+def records(path):
+    with path.open("rb") as source:
+        return decode(read_fit(source, path.name))
+
+
+def midnight(day):
+    return int(datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp())
+
+
+def summarize(source, since=None, until=None):
+    best = {}
+    seen = used = errors = 0
+    for raw in inputs(source):
+        seen += 1
+        try:
+            effort = peaks(decode(raw, since, until))
+        except ImportError:
+            raise
+        except Exception as exc:
+            errors += 1
+            print(f"Skipped input #{seen} ({type(exc).__name__})", file=sys.stderr)
+            continue
+        if effort:
+            used += 1
+        for seconds, watts in effort.items():
+            best[seconds] = max(watts, best.get(seconds, 0))
+    print(f"{used} of {seen} FIT files contributed power. {errors} decode errors.", file=sys.stderr)
+    return best
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
+    parser.add_argument("source", type=Path, help="directory, workout ZIP, FIT or FIT.GZ")
+    parser.add_argument("--since", type=date.fromisoformat, help="first UTC date (YYYY-MM-DD)")
+    parser.add_argument("--through", type=date.fromisoformat, help="last UTC date (YYYY-MM-DD)")
     args = parser.parse_args()
-    best = {}
-    for path in args.directory.rglob("*"):
-        if path.name.lower().endswith((".fit", ".fit.gz")):
-            try:
-                effort = peaks(records(path))
-            except ImportError:
-                sys.exit("Install fitdecode in your virtual environment first.")
-            except Exception as exc:
-                print(f"Skipped {path.name}: {exc}", file=sys.stderr)
-                continue
-            for t, w in effort.items():
-                best[t] = max(w, best.get(t, 0))
+    if args.since and args.through and args.since > args.through:
+        parser.error("Start date must be on or before end date.")
+    try:
+        best = summarize(args.source, midnight(args.since) if args.since else None,
+                         midnight(args.through)+86400 if args.through else None)
+    except ImportError:
+        sys.exit("Install fitdecode in your virtual environment first.")
+    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+        sys.exit(f"Cannot read export: {exc}")
     if not best:
-        sys.exit("No power samples found. Check your input directory.")
+        sys.exit("No cycling power samples found. Check the input and date range.")
     print(json.dumps({"wattsBySecond": best}, indent=2))
 
 

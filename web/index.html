@@ -61,6 +61,17 @@
 <p id="mapState"></p>
 <div class="legend"><b>Gravel / compacted</b><b>Paved</b><b>Other unpaved</b><b>Restricted</b><b>Unknown</b></div>
 <p id="osmStatus" role="status">Zoom to a rural area under 6 km wide to load roads. Local Overpass JSON also works offline.</p>
+<details id="layerTools">
+<summary>Search an area & review surfaces</summary>
+<nav class="controls">
+<label>Latitude<input type="number" min="-85" max="85" step="any" id="goLat" value="44.986"></label>
+<label>Longitude<input type="number" min="-180" max="180" step="any" id="goLon" value="-93.276"></label>
+<button id="goPoint">Center here</button><button id="useCenter">Copy center to fields</button>
+<button id="bulkSurface">Review visible traces</button>
+</nav>
+<div id="bulkRows" aria-live="polite"></div>
+<p>Only unknown surfaces can be assigned in bulk. Check individual suggestions before applying. A trace needs 85% coverage of a supported surface and no flagged restriction.</p>
+</details>
 <div id="inspection" aria-live="polite"></div><details id="planner">
 <summary>Plan a ride & export GPX</summary>
 <p>Load local roads above. Choose up to eight traced segments. The first checked effort stays first. The planner minimizes connecting distance on eligible roads, with no return leg unless selected.</p>

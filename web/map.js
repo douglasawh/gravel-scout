@@ -131,7 +131,7 @@
     const next=readWays(payload);
     if(!next.length) throw Error("No roads with geometry found.");
     const index=surfaceIndex(next,next[0].path[0]);
-    roads=next;match=index;resetPlan();
+    roads=next;match=index;review.replaceChildren();resetPlan();
     $("osmStatus").textContent=roads.length+" roads loaded · "+roads.filter(r=>r.kind==="Gravel").length+" gravel or compacted. Select a road or numbered pin. Loading another area replaces this layer.";
     if(selected && !selected.kind) inspect(selected);
     else {selected=null;$("inspection").replaceChildren();render();}
@@ -211,8 +211,56 @@
     $("atlas").open=true;render();fit(traceOf(s));inspect(s);
     $("atlas").scrollIntoView({block:"start"});
   });
+  $("goPoint").onclick=()=>{
+    const lat=$("goLat").valueAsNumber,lon=$("goLon").valueAsNumber;
+    if(!validPoint([lat,lon])||Math.abs(lat)>85){
+      $("osmStatus").textContent="Check latitude (−85 to 85) and longitude (−180 to 180).";return;
+    }
+    center=[lat,lon];z=15;render();
+  };
+  $("useCenter").onclick=()=>{
+    $("goLat").value=center[0].toFixed(5);$("goLon").value=center[1].toFixed(5);
+  };
+  const review=$("bulkRows");
+  $("bulkSurface").onclick=()=>{
+    review.replaceChildren();
+    if(!match){review.textContent="Load roads before reviewing traces.";return;}
+    if(isDemo()){review.textContent="Switch to My segments to review imported traces.";return;}
+    const candidates=visible.filter(s=>s.path);
+    if(!candidates.length){review.textContent="No traces in the current filters. Try All surfaces.";return;}
+    const checks=[];
+    for(const s of candidates){
+      const line=document.createElement("div"),label=document.createElement("label");
+      line.className="windowRow";label.className="inline";
+      const result=coverage(s.path,match);
+      const mismatch=Math.abs(result.length/1000/s.km-1)>.15;
+      if(s.surface==="Unknown"&&!mismatch&&result.suggestion){
+        const input=document.createElement("input");
+        input.type="checkbox";label.append(input);checks.push({input,s,kind:result.suggestion});
+      }
+      const info=Object.entries(result.share).map(([k,v])=>k+" "+(100*v).toFixed(1)+"%").join(" · ");
+      label.append(" "+s.name+" · "+info+(mismatch?" · check length":"")+" · current "+s.surface);
+      const show=document.createElement("button");
+      show.textContent="Inspect";
+      show.onclick=()=>{fit(s.path);inspect(s);$("map").scrollIntoView({block:"center"});};
+      line.append(label,show);review.append(line);
+    }
+    if(!checks.length)return;
+    const accept=document.createElement("button");
+    accept.textContent="Apply checked surfaces";
+    accept.onclick=()=>{
+      const checked=checks.filter(c=>c.input.checked);
+      if(!checked.length)return;
+      for(const {s,kind} of checked)data.segments[s.i].surface=kind;
+      $("surface").value="All";
+      persist();
+      $("osmStatus").textContent=checked.length+" surface assignments saved. Edit individual entries to revise.";
+    };
+    review.append(accept);
+  };
   let plan=null,picks=[];
   function resetPlan(clear=false){
+    if(clear)review.replaceChildren();
     plan=null;
     $("downloadTrip").disabled=true;
     $("trip").replaceChildren();

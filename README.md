@@ -139,3 +139,17 @@ After fetching a forecast, open **Compare forecast start times**. Enter the firs
 Select **Compare** on a ranked row for solo and group power at the target speed and an approximate finish time in the current single-wind scenario. The calculator checks duration brackets and uses a whole-second search against the power curve. It assumes one steady effort, a plausible smooth power curve and positive pedaling power. A steep descent, extreme tailwind or an irregular curve can produce no estimate or a misleading time. Gravel sensitivity uses 75%, 100% and 150% of the current bike's rolling coefficient. The scenarios illustrate uncertainty, not measured or forecast surface conditions.
 
 **Ranking CSV** saves the displayed rows in rank order with the active bike and wind scenario. Fictional data is labeled. Use **Export segments** for the JSON trace backup instead. The CSV is a report, not a restorable backup.
+
+### Training export shortcuts
+
+You can pass a trusted workout ZIP, FIT.GZ or FIT directly instead of unzipping it. Optional UTC dates are inclusive.
+
+```sh
+.venv/bin/python power.py /path/to/workouts.zip --since 2026-04-01 --through 2026-09-30 > summer.json
+```
+
+FIT and FIT.GZ entries are read in memory, one at a time, with no paths extracted. Nested ZIPs are ignored. Limits are 64 MiB per expanded FIT and 4 GiB of expanded FIT data per ZIP. The script skips explicitly noncycling and mixed-sport files. Some devices omit sport information, so use cycling-only exports if possible. File counts and decode errors go to the terminal. JSON contains only the power curve.
+
+### Review many traces
+
+Open **Search an area & review surfaces** in the map. Center on coordinates, then load nearby roads or open a local extract. Select **All** surfaces, click **Review visible traces** and inspect coverage. Only eligible unknown surfaces can be checked for assignment. Existing classifications are preserved. Inspect a row for an individual override.

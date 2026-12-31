@@ -56,3 +56,25 @@ class Tools(unittest.TestCase):
             path=Path(directory)/"synthetic.fit"
             path.write_bytes(body+struct.pack("<H",crc))
             self.assertEqual(peaks(records(path)),{1:204,5:202})
+            import gzip
+            import zipfile
+            from power import summarize
+            bundle=path.with_suffix(".zip")
+            with zipfile.ZipFile(bundle,"w") as archive:
+                archive.writestr("rides/data.fit.gz",gzip.compress(path.read_bytes()))
+                archive.writestr("ignore.csv","not a workout")
+            self.assertEqual(summarize(bundle),{1:204,5:202})
+            self.assertEqual(summarize(bundle,until=1),{})
+
+    def test_archive_reader(self):
+        from power import inputs
+        import zipfile
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as directory:
+            path=Path(directory)/"export.zip"
+            with zipfile.ZipFile(path,"w") as archive:
+                archive.writestr("rides/sample.fit",b"sample")
+                archive.writestr("other.json","ignored")
+            self.assertEqual(list(inputs(path)),[b"sample"])
+            self.assertFalse((path.parent/"rides").exists())
