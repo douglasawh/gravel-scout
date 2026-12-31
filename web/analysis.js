@@ -35,14 +35,14 @@ function sensitivity(s,profile,wind){
 }
 
 function rankCSV(rows,scenario){
-  const headings=["collection","bike","attempt","wind","name","strava_id","km","grade_percent","surface","kom_seconds",
+  const headings=["collection","bike","attempt","wind","name","strava_id","status","kom_checked","km","grade_percent","surface","kom_seconds",
     "pr_seconds","athletes","km_from_north_loop","target_kmh","solo_w","group_w","available_w","reserve_percent"];
   const quote=value=>{
     let v=String(value??"");
     if(typeof value==="string"&&/^[\s\x00-\x1f]*[=+@\-]/.test(v))v="'"+v;
     return '"'+v.replaceAll('"','""')+'"';
   };
-  return [headings,...rows.map(s=>[scenario.collection,scenario.bike,scenario.attempt,scenario.wind,s.name,s.id,
+  return [headings,...rows.map(s=>[scenario.collection,scenario.bike,scenario.attempt,scenario.wind,s.name,s.id,s.status||"Scouting",s.checked,
     s.km,s.grade,s.surface,s.kom,s.pr,s.athletes,+s.dist.toFixed(2),s.speed?+(s.speed*3.6).toFixed(2):null,
     ...[s.solo,s.assisted,s.available,s.reserve].map(v=>v==null?null:+v.toFixed(2))])]
     .map(line=>line.map(quote).join(",")).join("\r\n")+"\r\n";

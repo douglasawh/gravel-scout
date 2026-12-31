@@ -30,12 +30,15 @@ function draw(){
   $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
   const surface = $("surface").value, duration = $("duration").selectedIndex;
-  const rows = (isDemo()?demo:data.segments)
+  const options={query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
+  const rows = filterRows((isDemo()?demo:data.segments)
     .map((s,i)=>estimate({...s,i},p,group,selectedWind))
     .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
       && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
     .filter(s=>!$("historyFilter").selectedIndex || $("historyFilter").selectedIndex===(s.pr||s.local?2:1))
-    .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity));
+    .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity)),options);
+  $("filterBadge").textContent="· "+options.status+" · "+options.sort+(options.requirement==="All"?"":" · "+options.requirement)+(options.query?" · search active":"");
+  $("reserveHeading").textContent=options.sort==="Reserve"?"Reserve ↓":"Reserve";
   visible=rows;
   document.dispatchEvent(new Event("shortlist"));
   $("save").disabled=isDemo() || !data.segments.length;
@@ -50,7 +53,7 @@ function draw(){
   $("radar").innerHTML='<g stroke="#79a89a" fill="none" opacity=".6"><circle r="99"/><circle r="66"/><circle r="33"/><path d="M-99 0H99M0 -99V99"/></g><text x="-5" y="-104" fill="white" font-size="12">N</text><circle r="4" fill="white"/>'+
     rows.map(s=>'<circle cx="'+99*s.east/radius+'" cy="'+(-99*s.north/radius)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
   document.querySelector("tbody").innerHTML=rows.map(s=>{
-    const label=escapeText(s.name);
+    const label=escapeText(s.name)+(s.status?" · "+s.status:"");
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
@@ -58,6 +61,12 @@ function draw(){
       [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
 }
+function clearRefine(){
+  $("query").value="";
+  for(const el of document.querySelectorAll("#refine select"))el.selectedIndex=0;
+}
+$("clearRefine").onclick=()=>{clearRefine();draw();};
+$("refine").oninput=draw;
 for (const el of document.querySelectorAll(".filters select,.filters input")) el.onchange=()=>{
   p.active=+$("bike").value;
   persist();
@@ -78,6 +87,7 @@ function edit(title,html,submit){
 }
 $("cancel").onclick=()=>dialog.close();
 function showReal(){
+  clearRefine();
   $("collection").value="real";
   $("surface").value="All";
   $("duration").selectedIndex=0;
@@ -89,16 +99,22 @@ function segment(i,seed){
   edit(i==null?"Add segment":"Edit segment",field("name","Name",s.name)+
     '<div class="grid">'+field("km","Length · km",s.km,.001,1000)+field("grade","Average grade · %",s.grade,-40,40)+
     field("lat","Start latitude",s.lat,-90,90)+field("lon","Start longitude",s.lon,-180,180)+
-    field("kom","KOM · seconds (optional)",s.kom,2,86400,true)+
+    field("kom","KOM · seconds or h:mm:ss",s.kom?clock(s.kom):"",null,null,true)+
     '<label>Surface<select name="surface">'+["Gravel","Road","Unknown"].map(v=>'<option '+(v===s.surface?"selected":"")+'>'+v+'</option>').join("")+'</select></label></div>'+
     field("heading","Travel bearing · degrees (optional)",s.heading,0,360,true)+
-    field("id","Strava segment ID (optional)",s.id,null,null,true)+
+    field("id","Strava segment ID or URL (optional)",s.id,null,null,true)+
+    '<div class="grid">'+field("pr","PR · seconds or h:mm:ss",s.pr?clock(s.pr):"",null,null,true)+
+    field("athletes","Rider count (optional)",s.athletes,1,100000000,true)+
+    '<label>Status<select name="status">'+["Scouting","Priority","Held","Skip"].map(k=>'<option '+(s.status===k?"selected":"")+'>'+k+'</option>').join("")+'</select></label>'+
+    '<label>KOM last checked<input type="date" name="checked" value="'+escapeText(s.checked||"")+'"></label></div>'+
+    '<label>Notes<textarea name="notes" maxlength="500" rows="2">'+escapeText(s.notes||"")+'</textarea></label>'+
     (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
-      const item=validate({...s,...v,heading:v.heading===""?null:+v.heading,id:v.id||null,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:+v.kom||null});
+      const item=validate({...s,...v,heading:v.heading===""?null:+v.heading,id:parseId(v.id),km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:parseTime(v.kom),pr:parseTime(v.pr),athletes:+v.athletes||null});
       if(item.local && (item.id!==s.id||item.lat!==s.lat||item.lon!==s.lon||item.km!==s.km))delete item.local;
       if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
       data.segments[i??data.segments.length]=item;
       showReal();
+      if(item.status==="Held"||item.status==="Skip")$("state").value="All";
     });
   if(i!=null) $("remove").onclick=()=>{
     if(confirm("Remove this segment?")){data.segments.splice(i,1);dialog.close();persist();}

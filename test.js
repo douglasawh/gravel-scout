@@ -105,3 +105,13 @@ assert.deepEqual(geo.allowedDirections({oneway:"yes","oneway:bicycle":"no"}),[1,
 assert.deepEqual(geo.allowedDirections({"access:conditional":"yes @ summer"}),[]);
 assert.equal(geo.gravelRoads([gravel,{...gravel,kind:"Restricted"}]).length,1);
 console.log("Gravel discovery checks passed");
+const {filterRows,parseTime,parseId}=require("./web/targets");
+assert.equal(parseTime("3:04:12"),11052);
+assert.equal(parseTime("35:02"),2102);
+assert.equal(parseTime("35"),35);
+assert.throws(()=>parseTime("1:62"));
+assert.equal(parseId("https://www.strava.com/segments/123?x=y"),"123");
+const options={query:"",status:"Active",sort:"Least riders",requirement:"All"};
+assert.equal(filterRows([{status:"Held"},{athletes:18},{athletes:2}],options)[0].athletes,2);
+assert.equal(filterRows([{solo:300,assisted:251,available:260}],{...options,requirement:"Needs group"}).length,1);
+console.log("Target filtering and entry checks passed");

@@ -59,6 +59,9 @@ function validate(s) {
   for(const key of ["pr","athletes"]){
     if(Number.isSafeInteger(s[key])&&s[key]>0) result[key]=s[key];
   }
+  if(["Priority","Held","Skip"].includes(s.status))result.status=s.status;
+  if(typeof s.notes==="string"&&s.notes.trim())result.notes=s.notes.slice(0,500);
+  if(typeof s.checked==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.checked))result.checked=s.checked;
   if(s.local){
     const {seconds,count,watts}=s.local;
     if(!Number.isSafeInteger(seconds)||seconds<5||!Number.isSafeInteger(count)||count<1||

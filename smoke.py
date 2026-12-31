@@ -34,10 +34,18 @@ with sync_playwright() as api:
 
     upload([dict(name="Test", lat=45, lon=-93, path=[[45,-93],[45.01,-93]], km=1.2, grade=0, surface="Unknown", kom=None)])
     page.click("text=Edit")
-    page.fill("[name=kom]", "125")
+    page.fill("[name=kom]", "2:05")
+    page.select_option("[name=status]", "Priority")
+    page.fill("[name=notes]", "spring gravel")
     page.select_option("[name=surface]", "Gravel")
     page.click("text=Save changes")
     assert page.inner_text("#winner") == "Test"
+    page.click("#refine summary")
+    page.fill("#query","no hits")
+    assert page.inner_text("#winner") == "No matching segments"
+    page.fill("#query","spring")
+    assert page.inner_text("#winner") == "Test"
+    page.click("#clearRefine")
     page.click("#conditions summary")
     page.click("#applyWind")
     assert "manual" in page.inner_text("#windBadge")

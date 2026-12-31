@@ -187,3 +187,9 @@ In **Explore roads & segment traces**, select **Gravel search** and zoom until t
 Inspect a road to highlight it, see its OSM page and get a suggested local Strava Explore command for the surrounding area. The command prints JSON. Redirect it to a private file to import it. Strava matches are independent of the selected OSM way. Confirm overlap and direction. A draft can be created without Strava. Enter the grade and use a blank KOM until verified.
 
 The wider search intentionally lacks neighboring paved and restricted roads. Matching and route planning therefore require switching back to the full smaller-area request or loading complete local geometry. A local extract should include all nearby roads and their node IDs, not just gravel ways.
+
+## Maintain a target list
+
+Paste a segment URL or numeric ID and use whole seconds, m:ss or h:mm:ss for KOM and personal times. Optional fields include rider count, the day the KOM was checked and private notes. Use **Priority** for high-interest efforts. Active excludes **Held** and **Skip** entries while preserving them for later. Show All to recover them. These labels are manual. The app does not infer ownership from a personal record.
+
+In **Filter & sort targets**, search notes, name or ID. Select **Needs group** to isolate efforts where only the modeled group scenario fits the rider curve. Sort by proximity, length, rider count or relative PR gap. Missing values follow known ones. CSV includes the status and record-check date but excludes private notes.
