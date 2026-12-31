@@ -18,6 +18,23 @@
 <label>Duration<select id="duration"><option>All</option><option>Under 1 min</option><option>1–20 min</option><option>20–60 min</option><option>1 hour +</option></select></label>
 <label>Radius · km<input type="number" id="radius" min="1" max="20016" value="80"></label>
 </nav>
+<details id="conditions">
+<summary>Wind & recent precipitation <span id="windBadge">· Still air</span></summary>
+<nav class="controls">
+<label>Wind from · degrees<input id="direction" type="number" min="0" max="360" value="270"></label>
+<label>Wind · km/h<input id="windSpeed" type="number" min="0" max="150" step="any" value="12"></label>
+<button id="applyWind">Apply wind</button><button id="clearWind">Still air</button>
+</nav>
+<nav class="controls">
+<label>Forecast location<select id="weatherPoint"><option>North Loop</option><option>Leading segment start</option></select></label>
+<button id="forecast">Fetch forecast</button>
+<label>Minneapolis time<select id="hour" disabled><option>Fetch to compare hours</option></select></label>
+</nav>
+<p role="status" id="weatherStatus">Forecasts are optional. Fetch sends the chosen point rounded to 0.01° to Open-Meteo.</p>
+<p id="hourInfo"></p>
+<p>One wind field applies to every candidate. Direction is where the wind comes from (270° = west). A trace takes priority over a manual bearing. Wind excludes entries without a direction from ranking. Forecast wind at 10 m can overstate what reaches a rider. Precipitation includes snow water equivalent and does not predict gravel firmness.</p>
+<p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · CC BY 4.0 · Free endpoint for noncommercial use.</p>
+</details>
 <details id="atlas">
 <summary>Explore roads & segment traces</summary>
 <nav class="controls">
@@ -40,10 +57,11 @@
 <p id="note"></p>
 <details><summary>How are segments ranked?</summary>
 <p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. A group reduces aerodynamic drag only. Set the effective reduction under Rider & bikes.</p>
-<p>Start distances are straight-line from North Loop. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and still air. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
+<p>Start distances are straight-line from North Loop. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
 <details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and KOM. Use Rider & bikes to replace the example power curve.</p></details>
 <footer>Gravel Scout &nbsp; / &nbsp; Local browser storage · Export your segments before clearing site data.</footer>
 </main>
 <dialog><form><h2 id="title"></h2><div id="fields"></div><nav><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></nav></form></dialog>
-<script src="geo.js"></script><script src="model.js"></script><script src="app.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="app.js"></script><script src="map.js"></script>
+<script src="weather.js"></script>
 </html>

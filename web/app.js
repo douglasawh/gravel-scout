@@ -11,7 +11,7 @@ const demo = [
   ["Lake country loop",78,0,8970,45.23,-93.87],
   ["Ridge crossing",22,0.2,2310,44.59,-93.75],
   ["Paved connector",5,0,400,45.09,-93.58,"Road"]
-].map(([name,km,grade,kom,lat,lon,surface="Gravel"])=>({name,km,grade,kom,lat,lon,surface}));
+].map(([name,km,grade,kom,lat,lon,surface="Gravel"],i)=>({name,km,grade,kom,lat,lon,surface,heading:[85,205,270,180,45,135,310][i]}));
 const escapeText = v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const clock = t=>t ? [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(v=>String(v).padStart(2,"0")).join(":").replace(/^00:/,"") : "—";
 const watts = v=>v==null?"—":Math.round(v)+" W";
@@ -21,13 +21,13 @@ function persist(){
   catch { alert("Storage unavailable or full. Export before leaving."); }
   draw();
 }
-let visible=[];
+let visible=[],selectedWind=null;
 function draw(){
   $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
   const surface = $("surface").value, duration = $("duration").selectedIndex;
   const rows = (isDemo()?demo:data.segments)
-    .map((s,i)=>estimate({...s,i},p,group))
+    .map((s,i)=>estimate({...s,i},p,group,selectedWind))
     .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
       && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
     .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity));
@@ -47,9 +47,9 @@ function draw(){
   document.querySelector("tbody").innerHTML=rows.map(s=>{
     const label=escapeText(s.name);
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
-    const reserve=s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
+    const reserve=s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action='<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
-    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%</span></td>'+
+    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%'+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
       [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
 }
@@ -85,9 +85,10 @@ function segment(i,seed){
     field("lat","Start latitude",s.lat,-90,90)+field("lon","Start longitude",s.lon,-180,180)+
     field("kom","KOM · seconds (optional)",s.kom,2,86400,true)+
     '<label>Surface<select name="surface">'+["Gravel","Road","Unknown"].map(v=>'<option '+(v===s.surface?"selected":"")+'>'+v+'</option>').join("")+'</select></label></div>'+
+    field("heading","Travel bearing · degrees (optional)",s.heading,0,360,true)+
     field("id","Strava segment ID (optional)",s.id,null,null,true)+
     (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
-      const item=validate({...s,...v,id:v.id||null,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:+v.kom||null});
+      const item=validate({...s,...v,heading:v.heading===""?null:+v.heading,id:v.id||null,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:+v.kom||null});
       if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
       data.segments[i??data.segments.length]=item;
       showReal();

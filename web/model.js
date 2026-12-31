@@ -1,5 +1,7 @@
-if(typeof module!=="undefined") var {checkedTrace}=require("./geo");
 "use strict";
+if(typeof module!=="undefined") var {relativeDrag}=require("./wind");
+if(typeof module!=="undefined") var {checkedTrace}=require("./geo");
+
 const durations = [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600];
 const defaults = {
   mass:75, draft:22, custom:false,
@@ -25,7 +27,7 @@ function offset(lat, lon) {
   return {dist,east:dist*Math.sin(bearing),north:dist*Math.cos(bearing)};
 }
 
-function estimate(s, profile, group) {
+function estimate(s, profile, group, wind=null) {
   const base = {...s,...offset(s.lat,s.lon),reserve:null};
   if (!s.kom || s.surface==="Unknown") return base;
   const t = s.kom-1, available = capacity(t,profile.watts);
@@ -33,11 +35,13 @@ function estimate(s, profile, group) {
   const bike = profile.bikes[profile.active], speed = s.km*1000/t;
   const rolling = s.surface==="Road" ? 0.005 : bike.crr;
   const ground = (profile.mass+bike.kg)*9.81*(rolling+s.grade/100);
-  const air = 0.5*1.225*bike.cda*speed**2;
+  const airflow=relativeDrag(s,speed,wind);
+  if(!airflow) return {...base,missingBearing:true};
+  const air = 0.5*1.225*bike.cda*airflow.pressure;
   const power = draft => Math.max(0,(ground+air*(1-draft/100))*speed/0.97);
   const solo = power(0), assisted = power(profile.draft);
   const required = group ? assisted : solo;
-  return {...base,solo,assisted,available,speed,
+  return {...base,head:airflow.head,solo,assisted,available,speed,
     reserve:required>0 ? 100*(1-required/available) : null};
 }
 
@@ -52,6 +56,10 @@ function validate(s) {
   }
   const {name,km,lat,lon,grade,surface,kom,id}=s;
   const result={name,km,lat,lon,grade,surface,kom,id:id?String(id):null};
+  if(s.heading!=null){
+    if(!range(s.heading,0,360)) throw Error("Check heading in degrees.");
+    result.heading=s.heading;
+  }
   if(s.path!=null || s.points) result.path=checkedTrace(s);
   return result;
 }

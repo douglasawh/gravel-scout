@@ -73,7 +73,7 @@ reserve = 100 × (1 − P / available watts)
 
 Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. Group mode defaults to 22% less aerodynamic drag, which you can lower to account for taking pulls. Road Crr is fixed at 0.005. Unknown surfaces, missing records, nonpositive required power and targets outside 1 second to 6 hours are unranked.
 
-The model assumes still air, a rolling start and constant average grade. It omits acceleration, entry speed, corners, elevation changes, weather, fatigue and gravel variability. Expect especially large errors for short sprints and rolling courses. Test sensitivity to Crr and draft before drawing conclusions.
+The default model assumes still air, a rolling start and constant average grade. It omits acceleration, entry speed, corners, elevation changes, weather, fatigue and gravel variability. Expect especially large errors for short sprints and rolling courses. Test sensitivity to Crr and draft before drawing conclusions.
 
 ## Development
 
@@ -100,3 +100,11 @@ out tags geom;
 Select a traced segment after loading roads to see estimated length shares. Samples are spaced at most 25 m apart. We compare line orientation within 35 degrees and search within 18 m. Competing surface classes within 4 m of the closest match count as ambiguous. Generic unpaved is separate from gravel, compacted, pebblestone and fine gravel. At least 85% of the full trace must match a single supported surface before manual acceptance. Restricted matches or a length discrepancy above 15% block suggestions. Tags, access checks and GPS geometry can be incomplete. Verify manually. This regional matcher is designed for Minnesota, not traces crossing the antimeridian.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under ODbL. Preserve relevant attribution and license obligations when sharing derived data.
+
+## Wind scenarios and forecasts
+
+Open **Wind & recent precipitation**. Enter meteorological wind direction (from north is 0°, west is 270°) and speed in km/h. Traces use distance-weighted air resistance along each leg. For a start-only segment set the travel bearing in Edit or provide a numeric heading field in JSON. A segment without either stays unranked in wind.
+
+For a forecast, choose North Loop or the leading visible start, then **Fetch forecast**. The app sends the selected coordinates rounded to 0.01° to [Open-Meteo](https://open-meteo.com/en/docs). The public endpoint is for [noncommercial use](https://open-meteo.com/en/terms). Attribution for weather data and derived estimates is Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Times use America/Chicago and include zone abbreviations. Each selected hour applies to the whole list and entire effort. Fetch again to change locations. No forecasts are saved. Prior 24-hour precipitation includes the hour ending at the forecast timestamp and may combine modeled history and forecast data.
+
+With wind the model replaces v² in the drag term by the length-weighted mean of relative airspeed magnitude times its nonnegative forward component. It ignores sailing effects, shelter, gust variation and yaw-dependent CdA. Use manual wind to test lower exposure. Recorded 10 m wind is not a measurement at handlebar height.

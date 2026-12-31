@@ -27,6 +27,19 @@ with sync_playwright() as api:
     page.select_option("[name=surface]", "Gravel")
     page.click("text=Save changes")
     assert page.inner_text("#winner") == "Test"
+    page.click("#conditions summary")
+    page.click("#applyWind")
+    assert "manual" in page.inner_text("#windBadge")
+    import time
+    now = int(time.time())
+    hourly = dict(time=[now+3600*i for i in range(-24, 5)],
+                  wind_speed_10m=[12]*29, wind_direction_10m=[180]*29,
+                  temperature_2m=[8]*29, wind_gusts_10m=[20]*29,
+                  precipitation=[1]*29)
+    page.route("https://api.open-meteo.com/**",lambda r:r.fulfill(json={"hourly":hourly},headers={"Access-Control-Allow-Origin":"*"}))
+    page.click("#forecast")
+    page.get_by_text("24.0 mm",exact=False).first.wait_for()
+    page.click("#clearWind")
     page.click("[data-map]")
     page.set_input_files("#osmInput", {"name":"roads.json", "mimeType":"application/json",
         "buffer":json.dumps({"elements":[{"type":"way", "id":15,
