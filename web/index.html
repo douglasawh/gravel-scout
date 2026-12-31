@@ -56,6 +56,7 @@
 <button id="fit">Fit results</button><button id="home">North Loop</button>
 <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
 <label class="inline"><input type="checkbox" id="tiles"> Show OSM tiles</label>
+<label class="inline"><input type="checkbox" id="gravelOnly"> Gravel search · up to 20 km</label>
 <button id="roads">Load visible roads</button>
 <button id="osmFile">Open OSM JSON</button><input id="osmInput" type="file" accept=".json" hidden>
 </nav>
@@ -63,6 +64,16 @@
 <p id="mapState"></p>
 <div class="legend"><b>Gravel / compacted</b><b>Paved</b><b>Other unpaved</b><b>Restricted</b><b>Unknown</b></div>
 <p id="osmStatus" role="status">Zoom to a rural area under 6 km wide to load roads. Local Overpass JSON also works offline.</p>
+<details id="prospects">
+<summary>Browse gravel roads <span id="prospectTotal"></span></summary>
+<p>These are individual mapped roads, including compacted surfaces. Confirm actual segment boundaries and records in Strava. Look up longer roads first, or sort by distance from North Loop.</p>
+<nav class="controls">
+<label>Road name<input id="roadName" type="search" placeholder="Any road"></label>
+<label>Minimum km<input id="minRoad" type="number" min="0" step="0.1" value="0"></label>
+<label>Order<select id="roadSort"><option>Longest</option><option>Closest start</option><option>Straightest</option></select></label>
+</nav>
+<div id="prospectList">Load roads to start browsing.</div>
+</details>
 <details id="layerTools">
 <summary>Search an area & review surfaces</summary>
 <nav class="controls">

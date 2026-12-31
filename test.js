@@ -100,3 +100,8 @@ for(const [,file] of fs.readFileSync("web/index.html","utf8").matchAll(/<script 
   vm.runInContext(fs.readFileSync("web/"+file,"utf8"),context,{filename:file});
 }
 console.log("Shared browser script checks passed");
+assert.deepEqual(geo.allowedDirections({oneway:"-1"}),[-1]);
+assert.deepEqual(geo.allowedDirections({oneway:"yes","oneway:bicycle":"no"}),[1,-1]);
+assert.deepEqual(geo.allowedDirections({"access:conditional":"yes @ summer"}),[]);
+assert.equal(geo.gravelRoads([gravel,{...gravel,kind:"Restricted"}]).length,1);
+console.log("Gravel discovery checks passed");

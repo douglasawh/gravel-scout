@@ -62,3 +62,4 @@ canvas{height:100%;width:100%;touch-action:none;cursor:crosshair}
 #analysis{width:min(800px,96%)}
 #analysis td,#analysis th{padding:12px 8px}
 #analysisRows tr:nth-child(2){background:#ecf6db}
+#inspection code{white-space:normal;overflow-wrap:anywhere}

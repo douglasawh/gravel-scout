@@ -105,8 +105,16 @@
         segment(undefined,{name:String(s.name).slice(0,180),path,lat:path[0][0],lon:path[0][1],
           km:+km.toFixed(3),surface:["Road","Gravel"].includes(s.kind)?s.kind:"Unknown"});
       }
-      action("Draft in mapped direction",()=>draft(s.path));
-      action("Draft reversed",()=>draft([...s.path].reverse()));
+      const directions=allowedDirections(s.tags);
+      if(directions.includes(1))action("Draft in mapped direction",()=>draft(s.path));
+      if(directions.includes(-1))action("Draft reversed",()=>draft([...s.path].reverse()));
+      if(!directions.length)message("Review conditional or unclear direction tags before drafting.");
+      const middle=s.path[Math.floor((s.path.length-1)/2)];
+      const point=middle===s.path[0]?[(s.path[0][0]+s.path.at(-1)[0])/2,(s.path[0][1]+s.path.at(-1)[1])/2]:middle;
+      const command=document.createElement("code");
+      command.textContent="python3 discover.py --authorize --lat "+point[0].toFixed(5)+" --lon "+point[1].toFixed(5)+" --km 3";
+      message("Local Strava search near this road with STRAVA_CLIENT_ID set:");
+      box.append(command);
       return;
     }
     if(!s.path) message("Start only. Import a segment with a trace to check its surface.");
@@ -127,30 +135,74 @@
     }
     if(!isDemo()) action("Edit details",()=>segment(s.i));
   }
-  function load(payload){
+  let prospects=[],limited=false;
+  function roadList(){
+    const list=$("prospectList");
+    list.replaceChildren();
+    const search=$("roadName").value.toLowerCase();
+    const min=+$("minRoad").value;
+    const sort=$("roadSort").selectedIndex;
+    const filtered=prospects.filter(r=>r.km>=min && String(r.way.name).toLowerCase().includes(search))
+      .sort((a,b)=>sort===0?b.km-a.km:sort===1?a.away-b.away:b.straightness-a.straightness);
+    $("prospectTotal").textContent="· "+filtered.length+" of "+prospects.length;
+    if(!filtered.length){list.textContent="No matching tagged roads in this layer.";return;}
+    let shown=0;
+    function more(){
+      const end=Math.min(filtered.length,shown+30);
+      for(;shown<end;shown++){
+        const r=filtered[shown],row=document.createElement("div");
+        row.className="windowRow";
+        const desc=document.createElement("span");
+        desc.textContent=r.way.name+" · "+r.way.surface+" · "+r.km.toFixed(2)+" km · "+r.away.toFixed(1)+" km away · "+Math.round(r.straightness*100)+"% straight";
+        const button=document.createElement("button");
+        button.textContent="Inspect road";
+        button.onclick=()=>{
+          fit(r.way.path);inspect(r.way);
+          $("inspection").scrollIntoView({block:"center"});
+        };
+        row.append(desc,button);list.append(row);
+      }
+      if(shown<filtered.length){
+        const next=document.createElement("button");next.textContent="Show more roads";
+        next.onclick=()=>{next.remove();more();};list.append(next);
+      }
+    }
+    more();
+  }
+  for(const id of ["roadName","minRoad","roadSort"])$(id).oninput=roadList;
+  function load(payload,onlyGravel=false){
     const next=readWays(payload);
     if(!next.length) throw Error("No roads with geometry found.");
     const index=surfaceIndex(next,next[0].path[0]);
-    roads=next;match=index;review.replaceChildren();resetPlan();
+    limited=onlyGravel;
+    prospects=gravelRoads(next).map(r=>({...r,away:offset(...r.way.path[0]).dist}));
+    roadList();
+    roads=next;match=limited?null:index;review.replaceChildren();resetPlan();
     $("osmStatus").textContent=roads.length+" roads loaded · "+roads.filter(r=>r.kind==="Gravel").length+" gravel or compacted. Select a road or numbered pin. Loading another area replaces this layer.";
+    if(limited){
+      $("osmStatus").textContent+=" Discovery layer only. Load all roads for matching and planning.";
+      $("prospects").open=true;
+    }
     if(selected && !selected.kind) inspect(selected);
     else {selected=null;$("inspection").replaceChildren();render();}
   }
   let nextRequest=0;
   $("roads").onclick=async()=>{
+    const only=$("gravelOnly").checked,limit=only?20:6;
     const [south,west]=gps(0,h),[north,east]=gps(w,0);
-    if(Math.max(leg([north,west],[south,west]).m,leg([north,west],[north,east]).m)>6000){
-      $("osmStatus").textContent="Zoom in until both dimensions are below 6 km.";return;
+    if(Math.max(leg([north,west],[south,west]).m,leg([north,west],[north,east]).m)>limit*1000){
+      $("osmStatus").textContent="Zoom in until both dimensions are below "+limit+" km.";return;
     }
     if(Date.now()<nextRequest){$("osmStatus").textContent="Please wait 15 seconds between Overpass requests.";return;}
     nextRequest=Date.now()+15000;
     const bounds=[south,west,north,east].map(v=>v.toFixed(4)).join(",");
-    const query='[out:json][timeout:20];way["highway"]('+bounds+');out body geom;';
+    const filter=only?'["surface"~"^(gravel|fine_gravel|compacted|pebblestone)$"]':"";
+    const query='[out:json][timeout:20];way["highway"]'+filter+'('+bounds+');out body geom;';
     $("roads").disabled=true;$("osmStatus").textContent="Loading road geometry from Overpass…";
     try {
       const res=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(30000)});
       if(!res.ok) throw Error("Overpass HTTP "+res.status);
-      load(await res.json());
+      load(await res.json(),only);
     } catch(e){$("osmStatus").textContent=e.message+". Try later or open local Overpass JSON.";}
     finally{$("roads").disabled=false;}
   };
@@ -288,6 +340,7 @@
   $("buildTrip").onclick=()=>{
     resetPlan();
     try{
+      if(limited)throw Error("Load a full road layer for route planning.");
       plan=planAttempts(picks,roads,$("loop").checked);
       const heading=document.createElement("strong");
       heading.textContent=(plan.total/1000).toFixed(2)+" km total · "+(plan.transfer/1000).toFixed(2)+" km connecting efforts";

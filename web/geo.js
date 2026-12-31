@@ -122,3 +122,20 @@ function coverage(path,match){
 }
 
 if(typeof module!=="undefined") module.exports={leg,traceOf,decodeLine,validPoint,checkedTrace,roadKind,readWays,surfaceIndex,coverage};
+
+function gravelRoads(ways){
+  return ways.filter(w=>w.kind==="Gravel"&&w.path.length<=20000).map(w=>{
+    let meters=0;
+    for(let i=1;i<w.path.length;i++)meters+=leg(w.path[i-1],w.path[i]).m;
+    const direct=leg(w.path[0],w.path.at(-1));
+    return {way:w,km:meters/1000,bearing:direct.bearing,straightness:meters?direct.m/meters:0};
+  }).filter(entry=>entry.km>=.001);
+}
+function allowedDirections(tags){
+  const rule=tags["oneway:bicycle"]??tags.oneway??(tags.junction==="roundabout"?"yes":"no");
+  if(Object.keys(tags).some(k=>k.includes("conditional")||k.startsWith("bicycle:")))return [];
+  if(rule==="-1")return [-1];
+  if(["1","yes","true"].includes(rule))return [1];
+  return ["0","no","false"].includes(rule)?[1,-1]:[];
+}
+if(typeof module!=="undefined")Object.assign(module.exports,{gravelRoads,allowedDirections});

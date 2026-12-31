@@ -65,6 +65,10 @@ with sync_playwright() as api:
             "tags":{"highway":"track","surface":"gravel"},
             "geometry":[{"lat":45,"lon":-93},{"lat":45.01,"lon":-93}]}]}).encode()})
     page.get_by_text("Use Gravel for this segment").click()
+    page.click("#prospects summary")
+    assert "1.11 km" in page.inner_text("#prospectList")
+    page.click("text=Inspect road")
+    assert "discover.py" in page.inner_text("#inspection")
     page.click("#layerTools summary")
     page.click("#bulkSurface")
     assert "Gravel 100.0%" in page.inner_text("#bulkRows")
