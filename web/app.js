@@ -1,7 +1,7 @@
 "use strict";
 const $ = id=>document.getElementById(id);
 const dialog = document.querySelector("dialog"), form = document.querySelector("form");
-const data = JSON.parse(localStorage.getItem("gravel-v1")||"null") || {profile:defaults,segments:[]};
+const data=readData();
 const p = data.profile;
 const demo = [
   ["Orchard straight",1.8,0.1,178,45.11,-93.7],
@@ -17,8 +17,12 @@ const clock = t=>t ? [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(v=>String
 const watts = v=>v==null?"—":Math.round(v)+" W";
 const isDemo = ()=>$("collection").value==="demo";
 function persist(){
+  if(!$("storageStatus").hidden){draw();return;}
   try { localStorage.setItem("gravel-v1",JSON.stringify(data)); }
-  catch { alert("Storage unavailable or full. Export before leaving."); }
+  catch {
+    $("storageStatus").textContent="Browser storage unavailable or full. Download a private backup before leaving.";
+    $("storageStatus").hidden=false;
+  }
   draw();
 }
 let visible=[],selectedWind=null;
@@ -109,7 +113,8 @@ $("profile").onclick=()=>{
     durations.map((t,i)=>field("w"+i,t<60?t+" sec":t/60+" min",p.watts[i],1,3500)).join("")+"</div>",v=>{
       const curve=durations.map((_,i)=>+v["w"+i]);
       if(curve.some((w,i)=>i&&w>curve[i-1])) throw Error("Power should stay level or decrease with duration.");
-      if(v.newBike) p.active=p.bikes.length;
+      if(!v.name.trim()) throw Error("Enter a bike name.");
+    if(v.newBike) p.active=p.bikes.length;
       p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr};
       p.mass=+v.mass;p.draft=+v.draft;
       p.custom=p.custom||curve.some((w,i)=>w!==p.watts[i]);
@@ -125,7 +130,7 @@ $("file").onchange=async e=>{
       if(file.size>10000000) throw Error("Choose a GPX file under 10 MB.");
       segment(undefined,gpxCandidate(await file.text(),file.name));return;
     }
-    if(file.size>2000000) throw Error("Choose a JSON file under 2 MB.");
+    if(file.size>10000000) throw Error("Choose a JSON file under 10 MB.");
     const items=JSON.parse(await file.text());
     if(items?.wattsBySecond){
       $("profile").click();
@@ -159,11 +164,25 @@ $("file").onchange=async e=>{
   } catch(err){alert(err.message);}
   e.target.value="";
 };
-$("save").onclick=()=>{
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(isDemo()?demo:data.segments,null,2)],{type:"application/json"}));
-  a.download=isDemo()?"fictional-demo.json":"segments.json";
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+$("save").onclick=()=>downloadJSON(data.segments,"segments.json");
+$("backup").onclick=()=>downloadJSON({format:"gravel-scout-1",...data},"gravel-scout-private.json");
+$("restore").onclick=()=>$("restoreFile").click();
+$("restoreFile").onchange=async e=>{
+  try{
+    const file=e.target.files[0];
+    if(!file)return;
+    if(file.size>20000000)throw Error("Choose a backup smaller than 20 MB.");
+    const input=JSON.parse(await file.text());
+    if(input.format!=="gravel-scout-1")throw Error("Choose a Gravel Scout private backup.");
+    const restored=checkedBackup(input);
+    const ok=confirm("Replace your current bikes, rider settings and segments with "+restored.profile.bikes.length+" bikes and "+restored.segments.length+" segments? Save a backup first if needed.");
+    if(!ok)return;
+    Object.assign(p,restored.profile);
+    data.segments=restored.segments;
+    $("storageStatus").hidden=true;
+    showReal();persist();
+  }catch(err){alert(err.message);}
+  finally{e.target.value="";}
 };
 if(data.segments.length) showReal();
 draw();

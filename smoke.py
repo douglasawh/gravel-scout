@@ -90,6 +90,16 @@ with sync_playwright() as api:
     page.fill("[name=name]", "Second bike")
     page.click("text=Save changes")
     assert page.locator("#bike option").count() == 2
+    page.click("#privacy summary")
+    with page.expect_download() as backup:
+        page.click("#backup")
+    private=json.loads(backup.value.path().read_text())
+    assert private["profile"]["watts"][0]==1200
+    assert private["segments"][0]["name"]=="Test"
+    private["segments"][0]["name"]="Restored"
+    page.once("dialog",lambda d:d.accept())
+    page.set_input_files("#restoreFile",{"name":"backup.json","mimeType":"application/json","buffer":json.dumps(private).encode()})
+    page.get_by_role("heading",name="Restored").wait_for()
     page.set_viewport_size({"width": 390, "height": 850})
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert not errors, errors

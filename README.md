@@ -21,7 +21,7 @@ podman build -t localhost/gravel-scout .
 podman run --rm -p 127.0.0.1:8080:8080 localhost/gravel-scout
 ```
 
-Only serve the web directory. Keep ride files and tokens outside it. The UI uses browser local storage, no telemetry, no remote map tiles and no server-side database. Switching browsers or origins gives you separate data. Export segments periodically. Rider and bike settings stay in your browser and are excluded from segment exports. The development server is intended for local use.
+Only serve the web directory. Keep ride files and tokens outside it. The UI uses browser local storage with no telemetry or server database. Remote map tiles, roads and weather are opt-in. Switching browsers or origins gives you separate data. Export segments periodically. Rider and bike settings stay in your browser and are excluded from segment exports. The development server is intended for local use.
 
 ## First shortlist
 
@@ -48,7 +48,7 @@ Choose **Import JSON**. Imported candidates start as Unknown. Follow each segmen
 [{"name":"Example","lat":45.12,"lon":-93.52,"km":3.25,"grade":0.4,"surface":"Gravel","kom":310}]
 ```
 
-Surface accepts Gravel, Road or Unknown. Optional id is a numeric Strava segment ID as a string. Use null for an unknown kom. Imports under 2 MB are supported.
+Surface accepts Gravel, Road or Unknown. Optional id is a numeric Strava segment ID as a string. Use null for an unknown kom. Imports under 10 MB are supported.
 
 ### Optional Garmin or TrainingPeaks power data
 
@@ -163,3 +163,7 @@ STRAVA_CLIENT_ID=12345 python3 discover.py --authorize --starred > starred.json
 ```
 
 Enter your **application client secret** only into the hidden terminal prompt. Never paste a password, secret or token in an issue or chat. The CLI opens Strava's [authorization flow](https://developers.strava.com/docs/authentication/) requesting only the read scope. It listens on a random 127.0.0.1 port for up to three minutes, checks the returned state, exchanges the code and makes the requested lookup. It does not save access or refresh tokens. The application grant on Strava can remain until revoked in your account. The local web app does not receive credentials. Use a new output filename to avoid overwriting a prior export on shell redirection.
+
+## Moving to another browser or host
+
+**Local backup & restore** downloads the whole personal dataset, including rider mass, bike profiles, power settings and GPS traces. Keep this file private. Restore validates the file and requests confirmation before replacing stored profiles and segments. It does not include temporary road layers, weather, ride drafts or credentials. The browser may enforce a storage quota smaller than the import size. If saving fails, a warning appears and the session continues in memory. Download a backup before leaving.

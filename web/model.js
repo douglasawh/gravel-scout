@@ -66,4 +66,4 @@ function validate(s) {
   if(s.path!=null || s.points) result.path=checkedTrace(s);
   return result;
 }
-if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults};
+if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults,durations};

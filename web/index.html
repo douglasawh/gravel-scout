@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="style.css">
 <header><div><b><svg width="40" height="25" viewBox="0 0 40 25" aria-hidden="true"><path fill="#c4f16a" d="M0 24 16 1l6 9 5-7 13 21H28L16 9 6 24z"/></svg> Gravel Scout</b><span>MINNEAPOLIS &nbsp; / &nbsp; MN</span></div></header>
 <main>
+<p id="storageStatus" role="alert" hidden></p>
 <nav><h1>Segment shortlist</h1><div><button id="profile">Rider & bikes</button> <button id="add" class="primary">＋ Add segment</button></div></nav>
 <section class="hero">
 <div><small id="lead"></small><h2 id="winner"></h2><div id="detail"></div><p id="summary"></p></div>
@@ -92,6 +93,11 @@
 <p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. A group reduces aerodynamic drag only. Set the effective reduction under Rider & bikes.</p>
 <p>Start distances are straight-line from North Loop. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
 <details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and KOM. Use Rider & bikes to replace the example power curve.</p></details>
+<details id="privacy"><summary>Local backup & restore</summary>
+<p>Save all bikes, rider settings, power values and personal segments to one private JSON file. Imports replace the current collection after confirmation. Road layers, forecast data and temporary ride plans are excluded.</p>
+<button id="backup">Download private backup</button> <button id="restore">Restore backup</button>
+<input id="restoreFile" type="file" accept=".json" hidden>
+</details>
 <footer>Gravel Scout &nbsp; / &nbsp; Local browser storage · Export your segments before clearing site data.</footer>
 </main>
 <dialog><form><h2 id="title"></h2><div id="fields"></div><nav><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></nav></form></dialog>
@@ -103,7 +109,7 @@
 <p id="uncertainty"></p>
 <button id="closeAnalysis" class="primary">Close</button>
 </dialog>
-<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="storage.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
 <script src="analysis.js"></script><script src="details.js"></script>
 </html>
