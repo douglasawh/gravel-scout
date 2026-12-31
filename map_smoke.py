@@ -2,6 +2,10 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import osmium
+from osm_extract import build, bounds
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright, expect
@@ -77,6 +81,30 @@ def check_map(page, origin):
     page.click("#forecast")
     expect(page.locator("#weatherStatus")).to_contain_text("503")
     expect(page.locator("#windBadge")).to_contain_text("manual")
+    # Exercise a binary local map independently of the mocked network layer.
+    fixture="""<osm version="0.6">
+        <node id="1" lat="44.985" lon="-93.276"/>
+        <node id="2" lat="44.987" lon="-93.276"/>
+        <node id="3" lat="44.987" lon="-93.273"/>
+        <way id="10"><nd ref="1"/><nd ref="2"/>
+        <tag k="name" v="Local test road"/><tag k="highway" v="track"/>
+        <tag k="surface" v="fine_gravel"/></way>
+        <way id="11"><nd ref="2"/><nd ref="3"/>
+        <tag k="highway" v="residential"/><tag k="surface" v="asphalt"/></way>
+    </osm>"""
+    with TemporaryDirectory() as directory:
+        source=Path(directory)/"local.osm"
+        source.write_text(fixture)
+        binary=source.with_suffix(".osm.pbf")
+        with osmium.SimpleWriter(str(binary)) as writer:
+            for obj in osmium.FileProcessor(str(source)):
+                writer.add(obj)
+        for only in (True, False):
+            layer=build(binary,bounds(44.986,-93.276,1),only)
+            page.set_input_files("#osmInput",{"name":"local.json","mimeType":"application/json",
+                                               "buffer":layer.encode()})
+            expect(page.locator("#prospectList")).to_contain_text("Local test road")
+            expect(page.locator("#osmStatus")).to_contain_text("1 road loaded" if only else "2 roads loaded")
     assert not errors, errors
 
 

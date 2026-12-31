@@ -173,12 +173,12 @@
   function load(payload,onlyGravel=false){
     const next=readWays(payload);
     if(!next.length) throw Error("No roads with geometry found.");
-    const index=surfaceIndex(next,next[0].path[0]);
+    const index=onlyGravel?null:surfaceIndex(next,next[0].path[0]);
     limited=onlyGravel;
     prospects=gravelRoads(next).map(r=>({...r,away:offset(...r.way.path[0]).dist}));
     roadList();
     roads=next;match=limited?null:index;review.replaceChildren();resetPlan();
-    $("osmStatus").textContent=roads.length+" roads loaded · "+roads.filter(r=>r.kind==="Gravel").length+" gravel or compacted. Select a road or numbered pin. Loading another area replaces this layer.";
+    $("osmStatus").textContent=roads.length+(roads.length===1?" road":" roads")+" loaded · "+roads.filter(r=>r.kind==="Gravel").length+" gravel or compacted. Select a road or numbered pin. Loading another area replaces this layer.";
     if(limited){
       $("osmStatus").textContent+=" Discovery layer only. Load all roads for matching and planning.";
       $("prospects").open=true;

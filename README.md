@@ -92,7 +92,7 @@ The default model assumes still air, a rolling start and constant average grade.
 
 ## Development
 
-Run `node test.js` and `python3 -m unittest`. For the optional browser test, install Playwright in a virtual environment, run `python -m playwright install chromium` and then `python smoke.py` and `python map_smoke.py`. These browser tests use synthetic data and intercept external requests. The CI container check serves the UI on loopback and confirms that Python source stays outside the document root.
+Run `node test.js` and `python3 -m unittest`. For the optional browser test, install Playwright, osmium and fitdecode in a virtual environment, run `python -m playwright install chromium` and then `python smoke.py` and `python map_smoke.py`. These browser tests use synthetic data and intercept external requests. The CI container check serves the UI on loopback and confirms that Python source stays outside the document root.
 
 Licensed under AGPL-3.0-only. Contributions should keep credentials and athlete data local.
 
