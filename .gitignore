@@ -1,0 +1,12 @@
+.env*
+.venv/
+__pycache__/
+*.fit
+*.gpx
+*.tcx
+*.zip
+*.gz
+*.csv
+*.json
+private/
+.DS_Store
