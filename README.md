@@ -94,7 +94,7 @@ Use **Map** on any row to center its start and trace. In **Explore roads & segme
 ```
 [out:json][timeout:20];
 way["highway"]({{bbox}});
-out tags geom;
+out body geom;
 ```
 
 Select a traced segment after loading roads to see estimated length shares. Samples are spaced at most 25 m apart. We compare line orientation within 35 degrees and search within 18 m. Competing surface classes within 4 m of the closest match count as ambiguous. Generic unpaved is separate from gravel, compacted, pebblestone and fine gravel. At least 85% of the full trace must match a single supported surface before manual acceptance. Restricted matches or a length discrepancy above 15% block suggestions. Tags, access checks and GPS geometry can be incomplete. Verify manually. This regional matcher is designed for Minnesota, not traces crossing the antimeridian.
@@ -108,3 +108,11 @@ Open **Wind & recent precipitation**. Enter meteorological wind direction (from 
 For a forecast, choose North Loop or the leading visible start, then **Fetch forecast**. The app sends the selected coordinates rounded to 0.01° to [Open-Meteo](https://open-meteo.com/en/docs). The public endpoint is for [noncommercial use](https://open-meteo.com/en/terms). Attribution for weather data and derived estimates is Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Times use America/Chicago and include zone abbreviations. Each selected hour applies to the whole list and entire effort. Fetch again to change locations. No forecasts are saved. Prior 24-hour precipitation includes the hour ending at the forecast timestamp and may combine modeled history and forecast data.
 
 With wind the model replaces v² in the drag term by the length-weighted mean of relative airspeed magnitude times its nonnegative forward component. It ignores sailing effects, shelter, gust variation and yaw-dependent CdA. Use manual wind to test lower exposure. Recorded 10 m wind is not a measurement at handlebar height.
+
+## Multi-segment ride drafts
+
+Load a single connected OSM road layer including node IDs (use **out body geom**). Under the map, open **Plan a ride & export GPX** and select one to eight visible traces. First selection sets the start. The other efforts are reordered to minimize total connection distance. A return leg is optional. Changing the shortlist clears the selections. Export produces start waypoints and separate GPX track segments for attempts and transfers. Itinerary data stays in the browser.
+
+The planner uses directed shortest paths over shared OSM node IDs and searches all remaining effort orders with cost pruning. It does not assume that crossing roads meet. Each effort endpoint must be within 30 m of an eligible node. Endpoint gaps are excluded from distance totals and are not filled with fictitious road links. Snapping can pick a parallel road. An offline extract is usually needed for long rides.
+
+Transfers consider tracks, cycleways, residential, living streets, unclassified, tertiary and some service roads and paths. Explicit one-way directions, bicycle exceptions and roundabouts affect transfers. The filter omits some access restrictions, driveway and parking aisle service roads, ambiguous conditional routes and several major road classes from the network. Efforts themselves retain their supplied direction and geometry. A draft does not certify access, turn legality, safety, surface, navigation continuity or suitability for racing. Inspect the entire draft in a routing tool before riding. Some GPX readers bridge track gaps.

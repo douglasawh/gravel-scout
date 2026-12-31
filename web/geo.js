@@ -57,7 +57,7 @@ function roadKind(tags){
 function readWays(payload){
   if(payload?.remark || !Array.isArray(payload?.elements)) throw Error("Incomplete Overpass data. Try a smaller area.");
   return payload.elements.filter(w=>w.type==="way" && w.tags?.highway && Array.isArray(w.geometry))
-    .map(w=>({id:w.id,kind:roadKind(w.tags),name:w.tags.name||w.tags.highway,
+    .map(w=>({id:w.id,nodes:w.nodes,tags:w.tags,kind:roadKind(w.tags),name:w.tags.name||w.tags.highway,
       surface:w.tags.surface||"unspecified",path:w.geometry.map(p=>[p?.lat,p?.lon])}))
     .filter(w=>Number.isSafeInteger(w.id)&&w.path.length>1&&w.path.every(validPoint));
 }

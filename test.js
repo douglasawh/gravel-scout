@@ -49,3 +49,18 @@ const hourly={time:times,wind_speed_10m:times.map(()=>5),wind_direction_10m:time
 assert.equal(forecastHours({hourly},24*3600000)[0].rain,24);
 assert.throws(()=>forecastHours({hourly},99*3600000));
 console.log("Wind and weather checks passed");
+const {network,planAttempts,routeGPX,routesFrom}=require("./web/planner");
+const lane=Array.from({length:7},(_,i)=>[45,-93+i*.001]);
+const way={path:lane,nodes:[1,2,3,4,5,6,7],tags:{highway:"track"},kind:"Gravel"};
+const picks=[0,4,2].map(i=>({name:"A&B "+i,path:lane.slice(i,i+2),km:.08}));
+const tour=planAttempts(picks,[way]);
+assert.deepEqual(tour.parts.filter(p=>p.attempt).map(p=>p.name),["A&B 0","A&B 2","A&B 4"]);
+assert.ok(tour.transfer>150&&tour.transfer<160);
+assert.ok(routeGPX(tour).includes("A&amp;B"));
+assert.ok(planAttempts(picks,[way],true).transfer>tour.transfer);
+const directed={...way,tags:{...way.tags,oneway:"yes"}};
+assert.throws(()=>planAttempts(picks,[directed],true),/connected/);
+assert.throws(()=>planAttempts(picks,[{...way,kind:"Restricted"}]));
+const crossing=network([way,{...way,nodes:[10,11,12,13,14,15,16]}]);
+assert.equal(routesFrom(crossing.get(1),[crossing.get(11)])[0],null);
+console.log("Route planning checks passed");

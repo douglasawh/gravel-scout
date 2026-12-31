@@ -42,7 +42,7 @@ with sync_playwright() as api:
     page.click("#clearWind")
     page.click("[data-map]")
     page.set_input_files("#osmInput", {"name":"roads.json", "mimeType":"application/json",
-        "buffer":json.dumps({"elements":[{"type":"way", "id":15,
+        "buffer":json.dumps({"elements":[{"type":"way", "id":15, "nodes":[10,11],
             "tags":{"highway":"track","surface":"gravel"},
             "geometry":[{"lat":45,"lon":-93},{"lat":45.01,"lon":-93}]}]}).encode()})
     page.get_by_text("Use Gravel for this segment").click()
@@ -51,6 +51,16 @@ with sync_playwright() as api:
     page.click("text=Draft reversed")
     assert page.input_value("[name=lat]") == "45.01"
     page.click("#cancel")
+    page.click("#planner summary")
+    page.check("#choices input")
+    page.check("#loop")
+    page.click("#buildTrip")
+    assert "km total" in page.inner_text("#trip")
+    with page.expect_download() as result:
+        page.click("#downloadTrip")
+    from xml.etree import ElementTree
+    root=ElementTree.parse(result.value.path()).getroot()
+    assert len(root.findall(".//{*}trkseg")) == 2
     page.reload()
     assert page.inner_text("#winner") == "Test"
     upload({"wattsBySecond": {"1": 1200}})

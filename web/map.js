@@ -67,6 +67,7 @@
     for(const r of roads) stroke(r.path,colors[r.kind],r.kind==="Gravel"?4:2);
     for(const s of visible) if(s.path) stroke(s.path,"#143c32",3);
     if(selected?.path) stroke(selected.path,"#01aba3",5);
+    if(plan) for(const part of plan.parts) stroke(part.path,part.attempt?"#00857c":"#7522bf",5);
     pin(home,"N","#61736c");
     visible.forEach((s,i)=>pin([s.lat,s.lon],i+1,s.i===selected?.i?"#00857c":"#153f35"));
     ctx.strokeStyle="#213c31";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(w/2-6,h/2);ctx.lineTo(w/2+6,h/2);
@@ -130,7 +131,7 @@
     const next=readWays(payload);
     if(!next.length) throw Error("No roads with geometry found.");
     const index=surfaceIndex(next,next[0].path[0]);
-    roads=next;match=index;
+    roads=next;match=index;resetPlan();
     $("osmStatus").textContent=roads.length+" roads loaded · "+roads.filter(r=>r.kind==="Gravel").length+" gravel or compacted. Select a road or numbered pin. Loading another area replaces this layer.";
     if(selected && !selected.kind) inspect(selected);
     else {selected=null;$("inspection").replaceChildren();render();}
@@ -144,7 +145,7 @@
     if(Date.now()<nextRequest){$("osmStatus").textContent="Please wait 15 seconds between Overpass requests.";return;}
     nextRequest=Date.now()+15000;
     const bounds=[south,west,north,east].map(v=>v.toFixed(4)).join(",");
-    const query='[out:json][timeout:20];way["highway"]('+bounds+');out tags geom;';
+    const query='[out:json][timeout:20];way["highway"]('+bounds+');out body geom;';
     $("roads").disabled=true;$("osmStatus").textContent="Loading road geometry from Overpass…";
     try {
       const res=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(30000)});
@@ -210,7 +211,57 @@
     $("atlas").open=true;render();fit(traceOf(s));inspect(s);
     $("atlas").scrollIntoView({block:"start"});
   });
+  let plan=null,picks=[];
+  function resetPlan(clear=false){
+    plan=null;
+    $("downloadTrip").disabled=true;
+    $("trip").replaceChildren();
+    if(clear){
+      picks=[];
+      $("choices").replaceChildren();
+      for(const s of visible.filter(s=>s.path)){
+        const label=document.createElement("label"),input=document.createElement("input");
+        label.className="inline";
+        input.type="checkbox";
+        input.onchange=()=>{
+          if(input.checked&&picks.length>=8){input.checked=false;return;}
+          if(input.checked)picks.push(s);else picks=picks.filter(x=>x!==s);
+          resetPlan();
+          $("trip").textContent=picks.length?"First effort: "+picks[0].name:"";
+        };
+        label.append(input," "+s.name+" · "+s.km+" km");
+        $("choices").append(label);
+      }
+      if(!$("choices").childElementCount)$("choices").textContent="No visible traces yet. Import segments with geometry or draft from a mapped road.";
+    }
+    render();
+  }
+  $("loop").onchange=()=>resetPlan();
+  $("buildTrip").onclick=()=>{
+    resetPlan();
+    try{
+      plan=planAttempts(picks,roads,$("loop").checked);
+      const heading=document.createElement("strong");
+      heading.textContent=(plan.total/1000).toFixed(2)+" km total · "+(plan.transfer/1000).toFixed(2)+" km connecting efforts";
+      $("trip").append(heading);
+      for(const part of plan.parts){
+        const line=document.createElement("div");
+        line.textContent=part.name+" · "+(part.m/1000).toFixed(2)+" km";
+        $("trip").append(line);
+      }
+      $("downloadTrip").disabled=false;
+      fit(plan.parts.flatMap(p=>p.path));
+    }catch(err){$("trip").textContent=err.message;}
+  };
+  $("downloadTrip").onclick=()=>{
+    if(!plan)return;
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([routeGPX(plan)],{type:"application/gpx+xml"}));
+    link.download="gravel-scout-draft.gpx";link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  resetPlan(true);
   $("atlas").ontoggle=render;
-  document.addEventListener("shortlist",()=>{selected=null;$("inspection").replaceChildren();render();});
+  document.addEventListener("shortlist",()=>{selected=null;$("inspection").replaceChildren();resetPlan(true);});
   new ResizeObserver(render).observe(canvas);
 })();

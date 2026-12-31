@@ -48,7 +48,16 @@
 <p id="mapState"></p>
 <div class="legend"><b>Gravel / compacted</b><b>Paved</b><b>Other unpaved</b><b>Restricted</b><b>Unknown</b></div>
 <p id="osmStatus" role="status">Zoom to a rural area under 6 km wide to load roads. Local Overpass JSON also works offline.</p>
-<div id="inspection" aria-live="polite"></div>
+<div id="inspection" aria-live="polite"></div><details id="planner">
+<summary>Plan a ride & export GPX</summary>
+<p>Load local roads above. Choose up to eight traced segments. The first checked effort stays first. The planner minimizes connecting distance on eligible roads, with no return leg unless selected.</p>
+<div id="choices"></div>
+<nav class="controls"><label class="inline"><input type="checkbox" id="loop"> Return to first start</label>
+<button id="buildTrip" class="primary">Plan ride</button><button id="downloadTrip" disabled>Export draft GPX</button></nav>
+<div id="trip" role="status"></div>
+<p>Planning only. The purple lines are transfers. Check junctions, route direction, access and any gaps up to 30 m at each endpoint before navigating. This does not check every barrier, trail rule, crossing, turn restriction or segment direction.</p>
+</details>
+
 <p>Tiles send the viewed area to OpenStreetMap. Load visible roads sends a rounded bounding box to Overpass. Both are optional. Confirm access, surface, traffic and trail rules independently. Gray roads have no recognized surface.</p>
 </details>
 <nav><strong id="count"></strong><div><button id="upload">Import JSON</button> <button id="save">Export segments</button></div></nav>
@@ -62,6 +71,6 @@
 <footer>Gravel Scout &nbsp; / &nbsp; Local browser storage · Export your segments before clearing site data.</footer>
 </main>
 <dialog><form><h2 id="title"></h2><div id="fields"></div><nav><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></nav></form></dialog>
-<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="app.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
 </html>
