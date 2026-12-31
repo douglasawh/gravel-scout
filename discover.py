@@ -7,7 +7,9 @@ import re
 import sys
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from strava_auth import authorize, fetch_json
 
 ROOT = "https://www.strava.com/api/v3/segments"
 
@@ -62,14 +64,17 @@ def main():
     group.add_argument("--segment", help="numeric ID or URL for one segment")
     group.add_argument("--starred", action="store_true", help="one page of starred segments")
     parser.add_argument("--page", type=int, default=1, help="page for --starred")
+    parser.add_argument("--authorize", action="store_true", help="use one-shot local browser authorization")
     args = parser.parse_args()
     token = os.getenv("STRAVA_ACCESS_TOKEN")
-    if not token:
-        parser.error("Set STRAVA_ACCESS_TOKEN in the environment.")
+    if not token and not args.authorize:
+        parser.error("Set STRAVA_ACCESS_TOKEN or use --authorize.")
     try:
-        request = Request(endpoint(args), headers={"Authorization": "Bearer " + token})
-        with urlopen(request, timeout=20) as response:
-            rows = list(candidates(json.load(response)))
+        url = endpoint(args)
+        if args.authorize:
+            token = authorize()
+        request = Request(url, headers={"Authorization": "Bearer " + token})
+        rows = list(candidates(fetch_json(request)))
     except HTTPError as exc:
         sys.exit(f"Strava returned HTTP {exc.code}. Check token, API access and limits.")
     except (OSError, ValueError, KeyError, TypeError) as exc:

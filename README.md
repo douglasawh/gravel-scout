@@ -153,3 +153,13 @@ FIT and FIT.GZ entries are read in memory, one at a time, with no paths extracte
 ### Review many traces
 
 Open **Search an area & review surfaces** in the map. Center on coordinates, then load nearby roads or open a local extract. Select **All** surfaces, click **Review visible traces** and inspect coverage. Only eligible unknown surfaces can be checked for assignment. Existing classifications are preserved. Inspect a row for an individual override.
+
+## Optional local Strava sign-in
+
+If you have a Strava developer application but no current token, run this from a desktop terminal with the browser on the same computer. Replace 12345 with your public numeric client ID.
+
+```sh
+STRAVA_CLIENT_ID=12345 python3 discover.py --authorize --starred > starred.json
+```
+
+Enter your **application client secret** only into the hidden terminal prompt. Never paste a password, secret or token in an issue or chat. The CLI opens Strava's [authorization flow](https://developers.strava.com/docs/authentication/) requesting only the read scope. It listens on a random 127.0.0.1 port for up to three minutes, checks the returned state, exchanges the code and makes the requested lookup. It does not save access or refresh tokens. The application grant on Strava can remain until revoked in your account. The local web app does not receive credentials. Use a new output filename to avoid overwriting a prior export on shell redirection.

@@ -78,3 +78,45 @@ class Tools(unittest.TestCase):
                 archive.writestr("other.json","ignored")
             self.assertEqual(list(inputs(path)),[b"sample"])
             self.assertFalse((path.parent/"rides").exists())
+
+    def test_callback(self):
+        from strava_auth import callback
+        self.assertEqual(callback("/callback?code=temporary&state=abc", "abc"), "temporary")
+        self.assertIsNone(callback("/callback?code=temporary&state=wrong", "abc"))
+        self.assertIsNone(callback("/callback?state=abc&state=abc&code=a", "abc"))
+        self.assertIsNone(callback("/other?code=temporary&state=abc", "abc"))
+        self.assertFalse(callback("/callback?error=access_denied&state=abc", "abc"))
+
+    def test_local_authorization(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        from urllib.parse import parse_qs, urlsplit
+        from urllib.request import urlopen
+        from threading import Thread
+        from strava_auth import authorize
+
+        def browser(url):
+            params = parse_qs(urlsplit(url).query)
+            self.assertEqual(params["scope"], ["read"])
+            target = params["redirect_uri"][0]+"?code=temporary&state="+params["state"][0]
+
+            def visit():
+                with urlopen(target, timeout=5) as response:
+                    response.read()
+            Thread(target=visit, daemon=True).start()
+
+        def exchange(req):
+            self.assertEqual(req.full_url,"https://www.strava.com/oauth/token")
+            self.assertEqual(parse_qs(req.data.decode())["code"],["temporary"])
+            return {"access_token":"sample"}
+
+        output = io.StringIO()
+        with contextlib.redirect_stderr(output), patch.dict("os.environ",STRAVA_CLIENT_ID="123"), \
+                patch("sys.stdin.isatty",return_value=True), patch.object(output,"isatty",return_value=True), \
+                patch("strava_auth.getpass.getpass",return_value="fake-secret"), \
+                patch("strava_auth.webbrowser.open",side_effect=browser), \
+                patch("strava_auth.fetch_json",side_effect=exchange):
+            self.assertEqual(authorize(),"sample")
+        self.assertNotIn("fake-secret",output.getvalue())
+        self.assertNotIn("temporary",output.getvalue())
