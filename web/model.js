@@ -1,3 +1,4 @@
+if(typeof module!=="undefined") var {checkedTrace}=require("./geo");
 "use strict";
 const durations = [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600];
 const defaults = {
@@ -50,6 +51,8 @@ function validate(s) {
     throw Error("Check segment fields, coordinates and KOM seconds.");
   }
   const {name,km,lat,lon,grade,surface,kom,id}=s;
-  return {name,km,lat,lon,grade,surface,kom,id:id?String(id):null};
+  const result={name,km,lat,lon,grade,surface,kom,id:id?String(id):null};
+  if(s.path!=null || s.points) result.path=checkedTrace(s);
+  return result;
 }
 if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults};

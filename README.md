@@ -80,3 +80,23 @@ The model assumes still air, a rolling start and constant average grade. It omit
 Run `node test.js` and `python3 -m unittest`. For the optional browser test, install Playwright in a virtual environment, run `python -m playwright install chromium` and then `python smoke.py`. The test uses synthetic data only.
 
 Licensed under AGPL-3.0-only. Contributions should keep credentials and athlete data local.
+
+## Map and OpenStreetMap surfaces
+
+Use **Map** on any row to center its start and trace. In **Explore roads & segment traces**, drag and release to pan, click empty space to recenter, use arrow keys or the zoom buttons, and select a road line or numbered start. A numbered pin is a shortlist position. A road line alone is not evidence of a Strava segment or permission to ride.
+
+- Online tiles are off by default. Serve the app over HTTP for opt-in [standard OSM tiles](https://operations.osmfoundation.org/policies/tiles/). Tile requests disclose the viewed area and origin. Do not prefetch, bulk download or proxy public tiles.
+- Zoom to a small area and click **Load visible roads** to send a rounded bounding box to the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). The area must fit within 6 × 6 km. This loads one temporary layer. Wait at least 15 seconds between requests. No automatic queries on pan or zoom.
+- For offline road analysis or longer segments, open a local Overpass JSON file under 25 MB. In [Overpass Turbo](https://overpass-turbo.eu/) select an area, run the query below and export raw JSON with geometry. GeoJSON is a different format.
+- Select a way to draft a segment, check the mapped direction and supply the average grade and actual record. A Strava segment may span several ways. Use a matching trace instead of shortening the distance to a single way.
+- The discovery helper preserves Strava's encoded polyline when present. You can also import a JSON segment with an optional path array of ordered latitude/longitude pairs, starting within 250 m of its pin.
+
+```
+[out:json][timeout:20];
+way["highway"]({{bbox}});
+out tags geom;
+```
+
+Select a traced segment after loading roads to see estimated length shares. Samples are spaced at most 25 m apart. We compare line orientation within 35 degrees and search within 18 m. Competing surface classes within 4 m of the closest match count as ambiguous. Generic unpaved is separate from gravel, compacted, pebblestone and fine gravel. At least 85% of the full trace must match a single supported surface before manual acceptance. Restricted matches or a length discrepancy above 15% block suggestions. Tags, access checks and GPS geometry can be incomplete. Verify manually. This regional matcher is designed for Minnesota, not traces crossing the antimeridian.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under ODbL. Preserve relevant attribution and license obligations when sharing derived data.

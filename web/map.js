@@ -1,0 +1,216 @@
+"use strict";
+(()=>{
+  const canvas=document.querySelector("#map canvas"),ctx=canvas.getContext("2d");
+  const home=[44.986,-93.276];
+  let center=home,z=9,w=0,h=0,roads=[],match=null,selected=null,drag=null;
+  const colors={Gravel:"#af5600",Road:"#446ea3",Other:"#9468ba",Restricted:"#c4344c",Unknown:"#919c9a"};
+  const world=()=>256*2**z;
+  function project([lat,lon]){
+    const phi=Math.max(-85,Math.min(85,lat))*DEG;
+    return [world()*(lon/360+.5),world()*(1-Math.asinh(Math.tan(phi))/Math.PI)/2];
+  }
+  function pixel(point){
+    const [x,y]=project(point),[a,b]=project(center);
+    return [x-a+w/2,y-b+h/2];
+  }
+  function gps(x,y){
+    const [a,b]=project(center);
+    const u=Math.max(0,Math.min(1,(a+x-w/2)/world()));
+    const v=Math.max(0,Math.min(1,(b+y-h/2)/world()));
+    return [Math.atan(Math.sinh(Math.PI*(1-2*v)))/DEG,360*(u-.5)];
+  }
+  function tiles(){
+    const layer=$("tileset");
+    if(!$("tiles").checked){layer.replaceChildren();return;}
+    const [a,b]=project(center),left=a-w/2,top=b-h/2;
+    const old=new Map([...layer.children].map(el=>[el.src,el]));
+    for(let x=Math.max(0,Math.floor(left/256));x<Math.min(2**z,(left+w)/256);x++)
+      for(let y=Math.max(0,Math.floor(top/256));y<Math.min(2**z,(top+h)/256);y++){
+        const url="https://tile.openstreetmap.org/"+z+"/"+x+"/"+y+".png";
+        let img=old.get(url);
+        if(!img){
+          img=new Image(256,256);
+          img.alt="";
+          img.onerror=()=>{$("osmStatus").textContent="Some tiles failed. Local roads and pins are still available.";};
+          img.src=url;
+          layer.append(img);
+        }
+        old.delete(url);
+        img.style.left=Math.round(256*x-left)+"px";
+        img.style.top=Math.round(256*y-top)+"px";
+      }
+    for(const img of old.values()) img.remove();
+  }
+  function stroke(path,color,width){
+    ctx.beginPath();
+    path.forEach((p,i)=>i?ctx.lineTo(...pixel(p)):ctx.moveTo(...pixel(p)));
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+  }
+  function pin(point,label,color){
+    const [x,y]=pixel(point);
+    ctx.fillStyle=color;ctx.strokeStyle="white";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(x,y,13,0,2*Math.PI);ctx.fill();ctx.stroke();
+    ctx.fillStyle="white";ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(label,x,y+4);
+  }
+  function render(){
+    if(!$("atlas").open) return;
+    w=canvas.clientWidth;h=canvas.clientHeight;
+    if(!w||!h) return;
+    const scale=window.devicePixelRatio||1;
+    canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
+    tiles();
+    if(!$("tiles").checked){
+      ctx.strokeStyle="#d3dfd5";ctx.lineWidth=1;
+      for(let i=0;i<w;i+=50) ctx.strokeRect(i,0,50,h);
+      for(let j=0;j<h;j+=50) ctx.strokeRect(0,j,w,50);
+    }
+    for(const r of roads) stroke(r.path,colors[r.kind],r.kind==="Gravel"?4:2);
+    for(const s of visible) if(s.path) stroke(s.path,"#143c32",3);
+    if(selected?.path) stroke(selected.path,"#01aba3",5);
+    pin(home,"N","#61736c");
+    visible.forEach((s,i)=>pin([s.lat,s.lon],i+1,s.i===selected?.i?"#00857c":"#153f35"));
+    ctx.strokeStyle="#213c31";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(w/2-6,h/2);ctx.lineTo(w/2+6,h/2);
+    ctx.moveTo(w/2,h/2-6);ctx.lineTo(w/2,h/2+6);ctx.stroke();
+    const km=leg(gps(0,h/2),gps(w,h/2)).m/1000;
+    $("mapState").textContent=center.map(v=>v.toFixed(4)).join(", ")+" · "+km.toFixed(2)+" km across · zoom "+z+" · N = North Loop · "+(isDemo()?"Fictional pins":"My segments");
+  }
+  function fit(path){
+    if(!path.length) return;
+    let south=90,north=-90,west=180,east=-180;
+    for(const [a,b] of path){south=Math.min(south,a);north=Math.max(north,a);west=Math.min(west,b);east=Math.max(east,b);}
+    center=[(south+north)/2,(west+east)/2];
+    z=16;
+    while(z>3 && path.some(p=>{const [x,y]=pixel(p);return x<30||x>w-30||y<30||y>h-30;})) z--;
+    render();
+  }
+  function inspect(s){
+    selected=s;
+    render();
+    const box=$("inspection");
+    box.replaceChildren();
+    const heading=document.createElement("strong");
+    heading.textContent=s.name+" · "+(s.kind||s.surface);
+    box.append(heading);
+    function message(text){const el=document.createElement("p");el.textContent=text;box.append(el);}
+    function action(text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;box.append(b);}
+    if(s.kind){
+      const link=document.createElement("a");
+      link.href="https://www.openstreetmap.org/way/"+s.id;link.target="_blank";link.rel="noreferrer";
+      link.textContent=" View OSM way ↗";box.append(link);
+      message("Surface tag: "+s.surface+". A mapped road is not necessarily a Strava segment. Verify endpoints, access and direction.");
+      if(s.kind==="Restricted") return;
+      function draft(path){
+        const km=coverage(path,()=>"Unknown").length/1000;
+        segment(undefined,{name:String(s.name).slice(0,180),path,lat:path[0][0],lon:path[0][1],
+          km:+km.toFixed(3),surface:["Road","Gravel"].includes(s.kind)?s.kind:"Unknown"});
+      }
+      action("Draft in mapped direction",()=>draft(s.path));
+      action("Draft reversed",()=>draft([...s.path].reverse()));
+      return;
+    }
+    if(!s.path) message("Start only. Import a segment with a trace to check its surface.");
+    else if(!match) message("Load roads along this trace to check the surface.");
+    else {
+      const result=coverage(s.path,match);
+      message(Object.entries(result.share).map(([k,v])=>k+" "+(100*v).toFixed(1)+"%").join(" · "));
+      const mismatch=Math.abs(result.length/1000/s.km-1)>.15;
+      if(mismatch) message("Trace length differs from the recorded distance by over 15%. Check the geometry.");
+      else if(result.share.Restricted) message("Possible restricted access. Verify before riding.");
+      else if(result.suggestion && !isDemo()){
+        const suggestion=result.suggestion;
+        action("Use "+suggestion+" for this segment",()=>{
+          data.segments[s.i].surface=suggestion;
+          $("surface").value="All";persist();
+        });
+      } else message("No single verified surface. Check missing coverage and mixed roads.");
+    }
+    if(!isDemo()) action("Edit details",()=>segment(s.i));
+  }
+  function load(payload){
+    const next=readWays(payload);
+    if(!next.length) throw Error("No roads with geometry found.");
+    const index=surfaceIndex(next,next[0].path[0]);
+    roads=next;match=index;
+    $("osmStatus").textContent=roads.length+" roads loaded · "+roads.filter(r=>r.kind==="Gravel").length+" gravel or compacted. Select a road or numbered pin. Loading another area replaces this layer.";
+    if(selected && !selected.kind) inspect(selected);
+    else {selected=null;$("inspection").replaceChildren();render();}
+  }
+  let nextRequest=0;
+  $("roads").onclick=async()=>{
+    const [south,west]=gps(0,h),[north,east]=gps(w,0);
+    if(Math.max(leg([north,west],[south,west]).m,leg([north,west],[north,east]).m)>6000){
+      $("osmStatus").textContent="Zoom in until both dimensions are below 6 km.";return;
+    }
+    if(Date.now()<nextRequest){$("osmStatus").textContent="Please wait 15 seconds between Overpass requests.";return;}
+    nextRequest=Date.now()+15000;
+    const bounds=[south,west,north,east].map(v=>v.toFixed(4)).join(",");
+    const query='[out:json][timeout:20];way["highway"]('+bounds+');out tags geom;';
+    $("roads").disabled=true;$("osmStatus").textContent="Loading road geometry from Overpass…";
+    try {
+      const res=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(30000)});
+      if(!res.ok) throw Error("Overpass HTTP "+res.status);
+      load(await res.json());
+    } catch(e){$("osmStatus").textContent=e.message+". Try later or open local Overpass JSON.";}
+    finally{$("roads").disabled=false;}
+  };
+  $("osmFile").onclick=()=>$("osmInput").click();
+  $("osmInput").onchange=async e=>{
+    const file=e.target.files[0];if(!file)return;
+    try {
+      if(file.size>25000000) throw Error("Choose a file below 25 MB");
+      load(JSON.parse(await file.text()));
+      fit(roads.flatMap(r=>r.path));
+    } catch(err){$("osmStatus").textContent=err.message;}
+    e.target.value="";
+  };
+  function zoom(d){z=Math.min(18,Math.max(3,z+d));render();}
+  $("zoomIn").onclick=()=>zoom(1);$("zoomOut").onclick=()=>zoom(-1);
+  $("home").onclick=()=>{center=home;z=10;render();};
+  $("fit").onclick=()=>fit(visible.flatMap(traceOf));
+  $("tiles").onchange=()=>{
+    if(location.protocol==="file:" && $("tiles").checked){
+      $("tiles").checked=false;$("osmStatus").textContent="Start the local HTTP server to use online tiles.";
+    }
+    render();
+  };
+  canvas.onkeydown=e=>{
+    const moves={ArrowRight:[80,0],ArrowLeft:[-80,0],ArrowUp:[0,-80],ArrowDown:[0,80]};
+    if(Object.hasOwn(moves,e.key)){
+      const [x,y]=moves[e.key];center=gps(w/2+x,h/2+y);render();
+    } else if(["+","=","-"].includes(e.key)) zoom(e.key==="-"?-1:1);
+    else return;
+    e.preventDefault();
+  };
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];};
+  canvas.onpointercancel=()=>{drag=null;};
+  canvas.onpointerup=e=>{
+    if(!drag) return;
+    const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=null;
+    if(Math.hypot(dx,dy)>5){center=gps(w/2-dx,h/2-dy);render();return;}
+    const x=e.offsetX,y=e.offsetY;
+    const s=visible.find(s=>{const [u,v]=pixel([s.lat,s.lon]);return Math.hypot(x-u,y-v)<15;});
+    if(s){inspect(s);return;}
+    let nearest=null,best=10;
+    for(const r of roads){
+      let [a,b]=pixel(r.path[0]);
+      for(const point of r.path.slice(1)){
+        const [u,v]=pixel(point),dx=u-a,dy=v-b;
+        const t=Math.min(1,Math.max(0,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+        const d=Math.hypot(x-a-t*dx,y-b-t*dy);
+        if(d<best){best=d;nearest=r;}
+        a=u;b=v;
+      }
+    }
+    if(nearest) inspect(nearest);
+    else {center=gps(x,y);render();}
+  };
+  document.querySelector("tbody").addEventListener("click",e=>{
+    if(e.target.dataset.map==null)return;
+    const s=visible.find(s=>s.i===+e.target.dataset.map);
+    $("atlas").open=true;render();fit(traceOf(s));inspect(s);
+    $("atlas").scrollIntoView({block:"start"});
+  });
+  $("atlas").ontoggle=render;
+  document.addEventListener("shortlist",()=>{selected=null;$("inspection").replaceChildren();render();});
+  new ResizeObserver(render).observe(canvas);
+})();

@@ -12,9 +12,12 @@ from urllib.request import Request, urlopen
 def candidates(payload):
     for row in payload["segments"]:
         lat, lon = row["start_latlng"]
-        yield dict(id=str(row["id"]), name=row["name"], lat=lat, lon=lon,
+        item = dict(id=str(row["id"]), name=row["name"], lat=lat, lon=lon,
                    km=round(row["distance"] / 1000, 5), grade=row["avg_grade"],
                    surface="Unknown", kom=None)
+        if row.get("points"):
+            item["points"] = row["points"]
+        yield item
 
 
 def main():

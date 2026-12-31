@@ -18,6 +18,22 @@
 <label>Duration<select id="duration"><option>All</option><option>Under 1 min</option><option>1–20 min</option><option>20–60 min</option><option>1 hour +</option></select></label>
 <label>Radius · km<input type="number" id="radius" min="1" max="20016" value="80"></label>
 </nav>
+<details id="atlas">
+<summary>Explore roads & segment traces</summary>
+<nav class="controls">
+<button id="fit">Fit results</button><button id="home">North Loop</button>
+<button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
+<label class="inline"><input type="checkbox" id="tiles"> Show OSM tiles</label>
+<button id="roads">Load visible roads</button>
+<button id="osmFile">Open OSM JSON</button><input id="osmInput" type="file" accept=".json" hidden>
+</nav>
+<div id="map"><div id="tileset"></div><canvas tabindex="0" aria-label="Map. Drag or use arrow keys to pan. Use plus and minus to zoom. Select a numbered pin or road."></canvas><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
+<p id="mapState"></p>
+<div class="legend"><b>Gravel / compacted</b><b>Paved</b><b>Other unpaved</b><b>Restricted</b><b>Unknown</b></div>
+<p id="osmStatus" role="status">Zoom to a rural area under 6 km wide to load roads. Local Overpass JSON also works offline.</p>
+<div id="inspection" aria-live="polite"></div>
+<p>Tiles send the viewed area to OpenStreetMap. Load visible roads sends a rounded bounding box to Overpass. Both are optional. Confirm access, surface, traffic and trail rules independently. Gray roads have no recognized surface.</p>
+</details>
 <nav><strong id="count"></strong><div><button id="upload">Import JSON</button> <button id="save">Export segments</button></div></nav>
 <input hidden type="file" id="file" accept=".json">
 <div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th>KOM</th><th>Target pace</th><th>Solo</th><th>Group</th><th>Available</th><th>Reserve ↓</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -29,5 +45,5 @@
 <footer>Gravel Scout &nbsp; / &nbsp; Local browser storage · Export your segments before clearing site data.</footer>
 </main>
 <dialog><form><h2 id="title"></h2><div id="fields"></div><nav><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></nav></form></dialog>
-<script src="model.js"></script><script src="app.js"></script>
+<script src="geo.js"></script><script src="model.js"></script><script src="app.js"></script><script src="map.js"></script>
 </html>

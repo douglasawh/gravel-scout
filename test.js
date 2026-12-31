@@ -19,3 +19,20 @@ for (const change of [{kom:null},{kom:24000},{surface:"Unknown"},{grade:-20}])
 for (const change of [{km:0},{kom:1},{id:"<b>"},{grade:NaN},{lon:181}])
   assert.throws(()=>validate({...s,...change}));
 console.log("Ranking and validation checks passed");
+const geo = require("./web/geo");
+const encoded="_p~iF~ps|U_ulLnnqC_mqNvxq`@";
+assert.deepEqual(geo.decodeLine(encoded),[[38.5,-120.2],[40.7,-120.95],[43.252,-126.453]]);
+assert.throws(()=>geo.decodeLine("_"));
+assert.throws(()=>validate({...s,path:[[45,-95],[0,1]]}));
+const path=[[45,-93],[45.01,-93]];
+const match=ways=>geo.coverage(path,geo.surfaceIndex(ways,path[0]));
+const gravel={kind:"Gravel",path};
+assert.equal(match([gravel]).suggestion,"Gravel");
+assert.ok(match([gravel,{...gravel,kind:"Road"}]).share.Ambiguous>.999);
+assert.ok(match([{kind:"Road",path:[[45.005,-93.01],[45.005,-92.99]]}]).share.Unmatched>.999);
+assert.equal(match([{...gravel,path:[path[0],[45.004,-93]]}]).suggestion,null);
+assert.equal(match([{...gravel,kind:"Restricted"}]).suggestion,null);
+assert.equal(geo.roadKind({surface:"unpaved"}),"Other");
+assert.equal(geo.roadKind({surface:"gravel",access:"private"}),"Restricted");
+assert.equal(geo.roadKind({surface:"fine_gravel"}),"Gravel");
+console.log("OSM matching and path checks passed");

@@ -41,3 +41,17 @@ dialog::backdrop{background:#0c302bab}
 @media(max-width:850px){.filters{grid-template-columns:1fr 1fr}#radar{width:150px}}
 @media(max-width:560px){.hero{display:block;padding:22px}#radar{display:block;margin:auto}header span{display:none}nav{margin-top:18px}.filters label{min-width:0}button{font-size:14px}}
 button:disabled{background:#eee;color:#777;cursor:default;border-color:#ddd}
+#map{height:clamp(300px,48vh,540px);position:relative;overflow:hidden;background:#edf1e8;border-radius:12px}
+#tileset,#tileset img,canvas,#credit{position:absolute}
+canvas{height:100%;width:100%;touch-action:none;cursor:crosshair}
+#credit{right:0;bottom:0;background:white;font-size:12px;padding:2px 6px}
+.controls{justify-content:flex-start;gap:8px}
+.inline input{display:inline;width:auto}
+#mapState,#osmStatus,#atlas p{font-size:13px}
+#inspection:not(:empty){border-left:4px solid #28705b;background:white;padding:14px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px}
+.legend b{border-bottom:4px solid #af5600}
+.legend b:nth-child(2){border-color:#446ea3}
+.legend b:nth-child(3){border-color:#9468ba}
+.legend b:nth-child(4){border-color:#c4344c}
+.legend b:nth-child(5){border-color:#919c9a}

@@ -21,12 +21,23 @@ with sync_playwright() as api:
         page.set_input_files("#file", {"name": "input.json", "mimeType": "application/json",
                                        "buffer": json.dumps(value).encode()})
 
-    upload([dict(name="Test", lat=45, lon=-93, km=1.2, grade=0, surface="Unknown", kom=None)])
+    upload([dict(name="Test", lat=45, lon=-93, path=[[45,-93],[45.01,-93]], km=1.2, grade=0, surface="Unknown", kom=None)])
     page.click("text=Edit")
     page.fill("[name=kom]", "125")
     page.select_option("[name=surface]", "Gravel")
     page.click("text=Save changes")
     assert page.inner_text("#winner") == "Test"
+    page.click("[data-map]")
+    page.set_input_files("#osmInput", {"name":"roads.json", "mimeType":"application/json",
+        "buffer":json.dumps({"elements":[{"type":"way", "id":15,
+            "tags":{"highway":"track","surface":"gravel"},
+            "geometry":[{"lat":45,"lon":-93},{"lat":45.01,"lon":-93}]}]}).encode()})
+    page.get_by_text("Use Gravel for this segment").click()
+    page.locator("canvas").click()
+    assert "Surface tag: gravel" in page.inner_text("#inspection")
+    page.click("text=Draft reversed")
+    assert page.input_value("[name=lat]") == "45.01"
+    page.click("#cancel")
     page.reload()
     assert page.inner_text("#winner") == "Test"
     upload({"wattsBySecond": {"1": 1200}})

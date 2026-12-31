@@ -21,6 +21,7 @@ function persist(){
   catch { alert("Storage unavailable or full. Export before leaving."); }
   draw();
 }
+let visible=[];
 function draw(){
   $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
@@ -30,6 +31,8 @@ function draw(){
     .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
       && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
     .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity));
+  visible=rows;
+  document.dispatchEvent(new Event("shortlist"));
   $("save").disabled=isDemo() || !data.segments.length;
   const top = rows.find(s=>s.reserve!=null);
   $("lead").textContent=(isDemo()?"Fictional demo":"My segments")+"  /  "+(p.custom?"Edited power curve":"Example power curve");
@@ -45,7 +48,7 @@ function draw(){
     const label=escapeText(s.name);
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
-    const action=isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>';
+    const action='<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
     return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%</span></td>'+
       [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
@@ -75,8 +78,8 @@ function showReal(){
   $("duration").selectedIndex=0;
   $("radius").value=Math.ceil(Math.max(+$("radius").value,...data.segments.map(s=>offset(s.lat,s.lon).dist)));
 }
-function segment(i){
-  const s=data.segments[i]||{surface:"Gravel",grade:0};
+function segment(i,seed){
+  const s=data.segments[i]||seed||{surface:"Gravel",grade:0};
   edit(i==null?"Add segment":"Edit segment",field("name","Name",s.name)+
     '<div class="grid">'+field("km","Length · km",s.km,.001,1000)+field("grade","Average grade · %",s.grade,-40,40)+
     field("lat","Start latitude",s.lat,-90,90)+field("lon","Start longitude",s.lon,-180,180)+
@@ -84,7 +87,7 @@ function segment(i){
     '<label>Surface<select name="surface">'+["Gravel","Road","Unknown"].map(v=>'<option '+(v===s.surface?"selected":"")+'>'+v+'</option>').join("")+'</select></label></div>'+
     field("id","Strava segment ID (optional)",s.id,null,null,true)+
     (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
-      const item=validate({...v,id:v.id||null,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:+v.kom||null});
+      const item=validate({...s,...v,id:v.id||null,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:+v.kom||null});
       if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
       data.segments[i??data.segments.length]=item;
       showReal();
