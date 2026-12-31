@@ -286,3 +286,17 @@ Open **Running** on the cycling page. The running page reads saved locations fro
 Enter a reference pace in minutes and seconds per kilometer. The display toggle converts results to minutes per mile. To beat a record by one second, target seconds per km equal (record seconds − 1) / km. The flat equivalent divides target pace by 1 + 0.033 × uphill grade in percentage points or 1 + 0.015 × signed downhill grade. These are illustrative assumptions. Steeper than ±8% or missing a record leaves a run unranked. Reserve is 100 × (1 − reference pace / equivalent pace). A positive result suggests a feasible target if your reference is sustainable for that distance.
 
 **Export runs** and **Restore runs** use a separate private JSON file. Cycling exports, record matching, weather and Strava discovery remain cycling-only. Switching sports does not convert or overwrite cycling targets. Use the same local server address for both pages so browser storage is shared.
+
+## Top 10 results and tire setups
+
+Open **Top 10 results** on the cycling page. Paste text with one result per line, optionally including the header.
+
+```text
+Sport | Rank | Segment | km | Elev m | Time | Date
+Ride | 2 | Example road | 1.50 | 6 | 2:04 | 2025-01-01
+Run | 3 | Example path | 1.20 | 5 | 5:30 | 2025-01-02
+```
+
+Use Ride, Run or Virtual Ride, ranks 2–10 and m:ss or h:mm:ss. Use the displayed elevation and elapsed effort time. Import replaces this list after validation. Private cycling backups include the list. Cycling and running look for a unique result of the same sport by name and distance within 10 m. Check the match before relying on it. The gap uses your saved record minus one second. A placement alone does not supply a current record, surface, grade, location or Strava ID. Virtual results remain available only in the list.
+
+In **Rider & bikes** the Schwalbe gravel preset fills 35 mm and tubeless, clears pressures, and leaves rolling resistance unchanged. Edit any field, give each setup a distinct name and select **Save as a separate bike or tire setup** to preserve the previous configuration. Switch setups with the Bike selector.

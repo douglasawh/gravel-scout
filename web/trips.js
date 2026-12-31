@@ -21,7 +21,7 @@ function tripGap(lat,lon,path){
 function checkedRecords(rows){
   if(!Array.isArray(rows)||rows.length>5000)throw Error("Check record list.");
   return rows.map(r=>{
-    if(!r||typeof r.name!=="string"||!r.name.trim()||r.name.length>180||
+    if(!r||typeof r.name!=="string"||!r.name.trim()||r.name.length>300||
       !Number.isFinite(r.km)||r.km<=0||r.km>1500||!Number.isInteger(r.seconds)||r.seconds<1||r.seconds>604800||
       !Number.isFinite(r.elev)||r.elev<0||r.elev>50000||typeof r.date!=="string"||
       !/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!Number.isFinite(Date.parse(r.date))||
@@ -56,3 +56,36 @@ function checkedPlaces(places){
   });
 }
 if(typeof module!=="undefined")Object.assign(module.exports,{northLoop,checkedPlaces});
+
+function checkedPlacements(rows){
+  return checkedRecords(rows).map((r,i)=>{
+    const {sport,rank}=rows[i];
+    if(!["Ride","Run","Virtual Ride"].includes(sport)||!Number.isInteger(rank)||rank<2||rank>10)
+      throw Error("Check sport and placement (2–10).");
+    return {...r,sport,rank};
+  });
+}
+function parsePlacements(input){
+  const lines=input.trim().split(/\r?\n/).filter(l=>l.trim());
+  if(/^sport\s*\|/i.test(lines[0]))lines.shift();
+  if(!lines.length||lines.length>5000)throw Error("Paste 1–5,000 result rows.");
+  return checkedPlacements(lines.map((line,i)=>{
+    const cols=line.split("|").map(s=>s.trim());
+    const [sport,rank,name,km,elev,time,date]=cols;
+    if(cols.length!==7||!elev||!/^(?:\d+:[0-5]\d|\d{1,2}):[0-5]\d$/.test(time))
+      throw Error("Check result row "+(i+1)+".");
+    const seconds=time.split(":").reduce((n,t)=>n*60+Number(t),0);
+    return {sport,rank:Number(rank),name,km:Number(km),elev:Number(elev),seconds,date};
+  }));
+}
+function placementIndex(rows,sport){
+  return recordIndex(rows.filter(r=>r.sport===sport));
+}
+function placementLabel(r,kom){
+  if(!r)return "";
+  const time=[Math.floor(r.seconds/3600),Math.floor(r.seconds/60)%60,r.seconds%60]
+    .map(t=>String(t).padStart(2,"0")).join(":").replace(/^00:/,"");
+  return " · Possible #"+r.rank+" · "+time+" ("+r.date+")"+
+    (kom?" · "+Math.max(0,r.seconds-kom+1)+" s to gain vs saved record":"");
+}
+if(typeof module!=="undefined")Object.assign(module.exports,{checkedPlacements,parsePlacements,placementIndex,placementLabel});

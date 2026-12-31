@@ -56,6 +56,10 @@ function checkedBackup(input){
     if(c.tteSeconds!=null)profile.cp.tteSeconds=c.tteSeconds;
   }
   const result={profile,segments};
+  if(input.placements!=null){
+    const check=typeof module!=="undefined"?require("./trips").checkedPlacements:checkedPlacements;
+    result.placements=check(input.placements);
+  }
   if(input.records!=null)result.records=validateRecords(input.records);
   if(input.places!=null){
     const check=typeof module!=="undefined"?require("./trips").checkedPlaces:checkedPlaces;

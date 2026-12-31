@@ -2,11 +2,13 @@
 (()=>{
   const get=id=>document.getElementById(id), form=get("runForm"), key="gravel-runs-v1";
   const time=t=>t?[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,"0")).join(":").replace(/^00:/,""):"—";
+  let findRun=()=>null;
   const bases=[...japanBases,northLoop];
   let saved=[],editing=null;
   try{
     const cycling=JSON.parse(localStorage.getItem("gravel-v1")||"{}");
     bases.push(...checkedPlaces(cycling.places||[]));
+    findRun=placementIndex(checkedPlacements(cycling.placements||[]),"Run");
   }catch{ /* Cycling storage is optional and read-only here. */ }
   try{
     saved=checkedRuns(JSON.parse(localStorage.getItem(key)||"[]"));
@@ -57,7 +59,8 @@
       const row=table.insertRow(),link=document.createElement("a");
       link.href="https://www.openstreetmap.org/?mlat="+s.lat+"&mlon="+s.lon+"#map=16/"+s.lat+"/"+s.lon;
       link.target="_blank";link.rel="noreferrer";link.textContent=s.name+" · "+s.dist.toFixed(1)+" km away";
-      row.insertCell().append(link);
+      const start=row.insertCell();start.append(link);
+      if(!s.sample)start.append(placementLabel(findRun(s),s.kom));
       for(const v of [s.km+" km",s.grade+"%",time(s.kom),fmt(s.paceSecPerKm),fmt(s.gapPaceSecPerKm),
          s.reserve==null?"—":s.reserve.toFixed(1)+"%"])row.insertCell().textContent=v;
       const actions=row.insertCell();

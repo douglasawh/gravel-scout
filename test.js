@@ -281,3 +281,15 @@ assert.equal(starterRider().cp.mftp,237);
 console.log("Rider defaults and legacy profile checks passed");
 
 assert.equal(capacity(5,starter.watts),1010);
+
+const {parsePlacements,placementIndex,placementLabel}=require("./web/trips");
+const placements=parsePlacements("Sport | Rank | Segment | km | Elev m | Time | Date\nRide|2|Test|1|4|1:45|2025-01-01\nRun|5|Test|1|4|4:12|2025-01-01\nVirtual Ride|3|Test|1|4|1:01:00|2025-01-01");
+assert.equal(placementIndex(placements,"Ride")(s).rank,2);
+assert.equal(placementIndex(placements,"Run")(s).seconds,252);
+assert.equal(placements[2].seconds,3660);
+assert.ok(placementLabel(placements[0],101).includes("5 s to gain"));
+assert.ok(!placementLabel(placements[0],null).includes("gain"));
+assert.deepEqual(checkedBackup({...backup,placements}).placements,placements);
+assert.throws(()=>parsePlacements("Ride|1|Test|1|4|1:45|2025-01-01"));
+assert.throws(()=>parsePlacements("Run|2|Test|1|4|1:65|2025-01-01"));
+console.log("Mixed sport placement checks passed");

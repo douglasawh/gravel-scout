@@ -235,6 +235,17 @@ with sync_playwright() as api:
     assert "Test route" not in page.inner_text("#rankRows")
     page.click("#skipParkways")
     assert "test route" in page.input_value("#excludeTerms")
+    page.click("#topList summary")
+    page.fill("#topInput","Run|2|Example|1|5|4:15|2026-01-01\nRide|4|Example|1|5|1:42|2026-01-01")
+    page.click("#topImport")
+    assert page.locator("#topRows tr").count()==2
+    page.select_option("#topSport","Ride")
+    assert page.locator("#topRows tr").count()==1
+    page.click("#profile")
+    page.click("#gravel35")
+    assert page.input_value("[name=width]")=="35"
+    assert page.is_checked("[name=tubeless]")
+    page.click("#cancel")
     page.click('a[href="running.html"]')
     page.wait_for_selector("#runs tr")
     assert "Test route" not in page.inner_text("#runs")

@@ -45,6 +45,20 @@
 <p id="tripNote">Corridors replace the radius and measure straight-line distance from the drive to each start. Presets are approximate. Load a single GPX track for a closer match. Custom routes stay in this tab.</p>
 <p>Mark verified gravel condition in Edit. For road discovery, fine gravel and compacted tags are clues only. Choose Firmer under Power curve to test lower resistance.</p>
 </details>
+<details id="topList">
+<summary>Top 10 results <span id="topBadge"></span></summary>
+<p>Paste the full list with one row per effort. Times are your own. Import replaces only this list and keeps KOMs and targets unchanged.</p>
+<label>Sport | Rank | Segment | km | Elev m | Time | Date<textarea id="topInput" rows="3" maxlength="2000000" placeholder="Ride | 2 | Sample | 2.50 | 6 | 4:00 | 2025-05-01"></textarea></label>
+<nav class="controls">
+<button id="topImport">Import results</button><button id="topClear">Clear results</button>
+<label>Sport<select id="topSport"><option>All</option><option>Ride</option><option>Run</option><option>Virtual Ride</option></select></label>
+<label>Placement<select id="topRank"><option value="10">All</option><option value="3">Podium</option><option value="2">Second place</option></select></label>
+<label>Segment name<input id="topSearch" type="search"></label>
+</nav>
+<p id="topStatus" role="status"></p>
+<div class="recordScroll"><table><thead><tr><th>Segment</th><th>Sport</th><th>Rank</th><th>km</th><th>Elev m</th><th>Time</th><th>Date</th></tr></thead><tbody id="topRows"></tbody></table></div>
+<p>Sorted by placement, then most recent. Possible matches appear on saved cycling and running targets of the same sport. Verify direction and record time. Virtual rides stay separate.</p>
+</details>
 <details id="personalList">
 <summary>My records <span id="recordBadge"></span></summary>
 <p id="recordInfo"></p><button id="recordImport">Import private JSON</button> <button id="reviewRecords">Review possible matches</button> <button id="forgetRecords">Clear record list</button>

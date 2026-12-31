@@ -99,6 +99,34 @@ refreshBase();
 function tripLine(){
   return {duluth:duluthLine,shore:shoreLine,custom:drivePath}[$("corridor").value]||null;
 }
+function showTop(){
+  const all=data.placements||[],sport=$("topSport").value,query=$("topSearch").value.trim().toLowerCase();
+  const rows=all.filter(r=>(sport==="All"||sport===r.sport)&&r.rank<=+$("topRank").value&&r.name.toLowerCase().includes(query))
+    .sort((a,b)=>a.rank-b.rank||b.date.localeCompare(a.date));
+  $("topBadge").textContent="· "+all.length+" saved";
+  $("topStatus").textContent=rows.length+" shown · "+rows.filter(r=>r.rank===2).length+" second places";
+  $("topClear").disabled=!all.length;
+  $("topRows").replaceChildren();
+  for(const r of rows){
+    const row=$("topRows").insertRow();
+    for(const v of [r.name,r.sport,r.rank,r.km.toFixed(2),r.elev,clock(r.seconds),r.date])row.insertCell().textContent=v;
+  }
+}
+for(const id of ["topSport","topRank","topSearch"])$(id).oninput=showTop;
+$("topImport").onclick=()=>{
+  try{
+    const rows=parsePlacements($("topInput").value);
+    if(data.placements?.length&&!confirm("Replace the top 10 list with "+rows.length+" results?"))return;
+    data.placements=rows;$("topInput").value="";$("topSearch").value="";
+    $("topRank").selectedIndex=$("topSport").selectedIndex=0;
+    showTop();persist();
+  }catch(err){$("topStatus").textContent=err.message;}
+};
+$("topClear").onclick=()=>{
+  if(!confirm("Remove all saved top 10 results?"))return;
+  delete data.placements;showTop();persist();
+};
+showTop();
 function showRecords(){
   const rows=data.records||[];
   $("recordBadge").textContent="· "+rows.length+" saved";
@@ -168,12 +196,12 @@ function draw(){
     " · pair ≥ "+current.pair.minMinutes+" min";
   const options={exclude:$("excludeTerms").value,maxAthletes:$("maxRiders").valueAsNumber,query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
   const line=tripLine(),width=+$("widthKm").value,texture=$("texture").selectedIndex;
-  const findRecord=recordIndex(data.records||[]);
+  const findRecord=recordIndex(data.records||[]),findTop=placementIndex(data.placements||[],"Ride");
   const reviewing=!line&&options.requirement==="Possible record";
   $("radius").disabled=!!line||reviewing;$("seeTrip").disabled=!line;
   $("tripBadge").textContent="· "+originPlace().name+" · "+$("corridor").selectedOptions[0].text+(line?" ± "+width+" km":"")+" · "+$("texture").value;
   const candidates = filterRows((isDemo()?demo:data.segments)
-    .map((s,i)=>estimate({...s,i,record:isDemo()?null:findRecord(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
+    .map((s,i)=>estimate({...s,i,record:isDemo()?null:findRecord(s),placement:isDemo()?null:findTop(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
     .filter(s=>texture!==2||s.texture==="Smooth")
     .filter(s=>!group||(s.kom&&s.kom>=current.pair.minMinutes*60))
     .filter(s=>(line?s.gap<=width:reviewing||s.dist<=radius) && (surface==="All"||surface===s.surface)
@@ -208,7 +236,7 @@ function draw(){
   $("radar").innerHTML='<g stroke="#79a89a" fill="none" opacity=".6"><circle r="99"/><circle r="66"/><circle r="33"/><path d="M-99 0H99M0 -99V99"/></g><text x="-5" y="-104" fill="white" font-size="12">N</text><circle r="4" fill="white"/>'+
     rows.map(s=>'<circle cx="'+99*s.east/scale+'" cy="'+(-99*s.north/scale)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
   $("rankRows").innerHTML=rows.map(s=>{
-    const label=escapeText(s.name)+(s.record?" · Possible record "+clock(s.record.seconds)+" ("+s.record.date+")":"")+
+    const label=escapeText(s.name)+placementLabel(s.placement,s.kom)+(s.record?" · Possible record "+clock(s.record.seconds)+" ("+s.record.date+")":"")+
       (s.gap==null?"":" · "+s.gap.toFixed(1)+" km off route")+(s.texture?" · "+s.texture:"")+(s.status?" · "+s.status:"");
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.outsideCurve?"Outside curve":s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
@@ -335,11 +363,12 @@ function editRider(draft){
   const b=p.bikes[p.active];
   const tires=b.tires||{width:35,tubeless:true};
   edit("Rider & bikes",'<p>Edit your weight and power as they change. The 2026 preset uses 185 lb without kit.</p>'+
-    field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike</label><div class="grid">'+
+    field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike or tire setup</label><div class="grid">'+
     field("kg","Bike + cargo · kg",b.kg,1,100)+field("mass","Rider + kit · kg",draft.mass,20,300)+
     field("cda","Rider + bike CdA · m²",b.cda,.1,1.5)+field("crr","Gravel rolling coefficient",b.crr,.001,.1)+
     field("hoods","Hoods CdA · m²",b.hoods??.38,.1,1.5)+field("drops","Drops CdA · m²",b.drops??.33,.1,1.5)+
     field("height","Height · cm (optional)",draft.height,80,250,true)+
+    '<button type="button" id="gravel35">Schwalbe gravel · 35 mm tubeless</button>'+
     field("tire","Tire model (optional)",tires.model,null,null,true)+
     field("width","Tire width · mm",tires.width,15,150)+
     field("front","Front PSI (optional)",tires.front,.1,250,true)+field("rear","Rear PSI (optional)",tires.rear,.1,250,true)+
@@ -382,6 +411,14 @@ function editRider(draft){
       p.custom=p.custom||p.sources.some(v=>!["Example","Unverified"].includes(v));
       p.watts=curve;
     });
+  $("gravel35").onclick=()=>{
+    const f=form.elements;
+    f.tire.value="Schwalbe gravel";
+    f.width.value=35;
+    f.tubeless.checked=true;
+    f.front.value=f.rear.value="";
+    f.tire.focus();
+  };
 };
 $("upload").onclick=()=>$("file").click();
 $("file").onchange=async e=>{
@@ -480,7 +517,7 @@ $("restoreFile").onchange=async e=>{
     Object.assign(p,restored.profile);
     data.places=restored.places;data.base=restored.base;$("corridor").value="radius";
     refreshBase();document.dispatchEvent(new Event("basechange"));
-    data.segments=restored.segments;data.records=restored.records;showRecords();
+    data.segments=restored.segments;data.records=restored.records;data.placements=restored.placements;showRecords();showTop();
     $("storageStatus").hidden=true;
     showReal();persist();
   }catch(err){alert(err.message);}
