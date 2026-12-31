@@ -97,6 +97,8 @@
 <label>List<select id="resultKind"><option>Held</option><option>Priority</option></select></label>
 <label>Segment links<textarea id="resultLinks" rows="3"></textarea></label>
 <button id="matchRecords">Review matches</button>
+<button id="batchIds">Export IDs for Strava lookup</button>
+<p>Export links as an ID list without changing segment status. Run <code>python3 batch.py segment-ids.json --authorize</code> locally, then import <code>private/batch/segments.json</code>. Use a new output folder for a different list.</p>
 <p id="matchInfo" role="status"></p>
 </details>
 <details id="refine">

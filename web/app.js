@@ -252,6 +252,11 @@ $("skipParkways").onclick=()=>{
   input.value=parseExcludeTerms(input.value+","+preset).join(", ");
   draw();
 };
+$("batchIds").onclick=()=>{
+  const ids=segmentIds($("resultLinks").value);
+  $("matchInfo").textContent=ids.length?ids.length+" unique IDs for lookup.":"Paste segment links or IDs first.";
+  if(ids.length)downloadJSON(ids,"segment-ids.json");
+};
 $("matchRecords").onclick=()=>{
   const ids=new Set(segmentIds($("resultLinks").value));
   const status=$("resultKind").value;

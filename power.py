@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 import sys
 
-DURATIONS = (1, 5, 15, 30, 60, 180, 300, 600, 1200, 3600, 5400, 7200, 10800, 14400, 18000, 21600, 28800)
+DURATIONS = (1, 5, 15, 30, 60, 120, 180, 300, 600, 1200, 3600, 5400, 7200, 10800, 14400, 18000, 21600, 28800)
 
 
 def peaks(samples):
@@ -104,13 +104,32 @@ def midnight(day):
     return int(datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp())
 
 
-def summarize(source, since=None, until=None):
+def inventory(path):
+    """Read ZIP metadata only. Do not expose activity names or extract files."""
+    counts = {}
+    with zipfile.ZipFile(path) as archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename.lower()
+            kind = next((ext for ext in ("fit.gz", "fit", "tcx.gz", "tcx", "gpx.gz",
+                                         "gpx", "csv", "zip") if name.endswith("." + ext)), "other")
+            counts[kind] = counts.get(kind, 0) + 1
+    return counts
+
+
+def summarize(source, since=None, until=None, coverage=False):
     best = {}
     seen = used = errors = 0
+    days = set()
     for raw in inputs(source):
         seen += 1
         try:
-            effort = peaks(decode(raw, since, until))
+            samples = decode(raw, since, until)
+            effort = peaks(samples)
+            if coverage and effort:
+                days.update(stamp // 86400 for stamp, watts in samples
+                            if watts is not None and 0 <= watts <= 3500)
         except ImportError:
             raise
         except Exception as exc:
@@ -122,6 +141,12 @@ def summarize(source, since=None, until=None):
         for seconds, watts in effort.items():
             best[seconds] = max(watts, best.get(seconds, 0))
     print(f"{used} of {seen} FIT files contributed power. {errors} decode errors.", file=sys.stderr)
+    if days:
+        dates = [datetime.fromtimestamp(day * 86400, timezone.utc).date() for day in sorted(days)]
+        months = sorted({d.isoformat()[:7] for d in dates})
+        print(f"Power samples on {len(days)} UTC days from {dates[0]} to {dates[-1]}.",
+              file=sys.stderr)
+        print("Months with samples: " + ", ".join(months), file=sys.stderr)
     return best
 
 
@@ -130,12 +155,17 @@ def main():
     parser.add_argument("source", type=Path, help="directory, workout ZIP, FIT or FIT.GZ")
     parser.add_argument("--since", type=date.fromisoformat, help="first UTC date (YYYY-MM-DD)")
     parser.add_argument("--through", type=date.fromisoformat, help="last UTC date (YYYY-MM-DD)")
+    parser.add_argument("--inventory", action="store_true", help="only count file types in a ZIP")
+    parser.add_argument("--coverage", action="store_true", help="report dates with cycling power to stderr")
     args = parser.parse_args()
     if args.since and args.through and args.since > args.through:
         parser.error("Start date must be on or before end date.")
     try:
+        if args.inventory:
+            print(json.dumps(inventory(args.source), indent=2))
+            return
         best = summarize(args.source, midnight(args.since) if args.since else None,
-                         midnight(args.through)+86400 if args.through else None)
+                         midnight(args.through)+86400 if args.through else None, coverage=args.coverage)
     except ImportError:
         sys.exit("Install fitdecode in your virtual environment first.")
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:

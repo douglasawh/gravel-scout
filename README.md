@@ -69,15 +69,34 @@ Choose **Import JSON / GPX**. Imported candidates start as Unknown. Follow each 
 
 Surface accepts Gravel, Road or Unknown. Optional id is a numeric Strava segment ID as a string. Use null for an unknown kom. Imports under 10 MB are supported.
 
+### Batch lookup for cycling records
+
+Use **Match record & top-ten lists** to paste Strava segment links and choose **Export IDs for Strava lookup**. The export makes no status changes. Alternatively, use **Export segments** or a text file with one ID or Strava segment link per line. Names and screenshot times alone are insufficient for a lookup. Keep the files private.
+
+```sh
+python3 batch.py segment-ids.json --dry-run
+STRAVA_CLIENT_ID=12345 python3 batch.py segment-ids.json --authorize
+```
+
+Replace the example client ID. The dry run counts unique IDs without using the API. The second command uses one sign-in per invocation, or omit `--authorize` when using `STRAVA_ACCESS_TOKEN`. Each ID costs one detail request. The default limit is 25 per invocation. Use `--limit 5` for a small trial. The script skips 404s and ineligible segments and stops on other HTTP errors. After a 429, wait for the rate limit to reset.
+
+Repeat the command with the same ordered list to resume. The script saves progress after each response under `private/batch/`. Only run one process per directory. For a fresh lookup or a different list use a new directory, for example `--out private/week2`. Completed lookups are cached even if Strava omitted a record.
+
+Import **segments.json** from the output folder via **Import JSON / GPX**, even after a partial run. The file appears after the first eligible result. Keep **progress.json** for resuming. Neither file contains authorization tokens. New segments start with unknown surfaces. Select **All** under Surface to see them and confirm the road type before ranking. Existing segments merge by ID. Use the record switch to review gaps for known PRs or matched Top 10 efforts.
+
 ### Optional Garmin or TrainingPeaks power data
+
+Check a ZIP with `python3 power.py --inventory workouts.zip` before installing dependencies. This counts file types from the ZIP directory without reading workout contents or exposing names. Only FIT and FIT.GZ contribute to the power curve. A CSV-only export cannot supply a continuous power curve. The inventory does not verify file integrity.
 
 Use a trusted workout ZIP or a local directory. Select only cycling FIT or FIT.GZ files from a representative period. Exclude running power and suspect meter data. With Python 3.10+ run
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install fitdecode
-.venv/bin/python power.py /path/to/cycling-files > curve.json
+.venv/bin/python power.py --coverage /path/to/cycling-files > curve.json
 ```
+
+The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. The two-minute peak uses a continuous 120-second window.
 
 Import the resulting JSON and review before saving. Only peak watts by duration leave the script. It counts zero watts, breaks windows on gaps or missing power and never joins rides. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
 
