@@ -45,7 +45,7 @@ Only serve the web directory. Keep ride files and tokens outside it. The UI uses
 ## First shortlist
 
 1. Open **Rider & bikes**. Enter rider mass including kit, bike mass including bottles and gear, and best average watts by duration. Save a separate bike to compare setups. CdA is the combined drag area in square meters. Crr is a dimensionless rolling resistance coefficient.
-2. Find a candidate with [Strava Explore](https://www.strava.com/segments/explore). Check surface, direction, distance, average grade, coordinates at the start and the current men's record. Use **Add segment** and enter the KOM in seconds. Leave unknown records blank.
+2. Find a candidate with [Strava Explore](https://www.strava.com/segments/explore). Check surface, direction, distance, average grade, coordinates at the start and the relevant record. Choose **KOM** or **QOM** under **Record** on the cycling shortlist. Use **Add segment** to enter either or both times. Leave unknown records blank.
 3. Start in Solo or choose Two riders for longer records. The green dot is the highest-ranked start on a north-up distance plot. Radius is straight-line distance from the selected starting point. With no saved locations, adding or importing in radius mode expands the radius for review.
 4. Narrow to gravel and compare short and long efforts separately. Review access, traffic, sightlines, speed limits and trail rules in person. Skip unsuitable segments.
 
@@ -149,9 +149,11 @@ STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --starred --page 
 
 Replace the example ID. Rows flagged private, hazardous or non-Ride are skipped. Details can include personal-best seconds, number of riders and a trace when provided. A matching ID import can fill a missing trace or refresh PR and rider count while preserving the local surface.
 
-For a record lookup, use `--segment` with a segment ID or URL. The importer reads the optional `xoms.kom` field when present and prints the result to stderr so redirected stdout stays valid JSON. This field is undocumented and may be missing, especially in Explore or starred results. The importer never substitutes the overall record, QOM or personal best.
+For a record lookup, use `--segment` with a segment ID or URL. The importer reads both `xoms.kom` and `xoms.qom` in the same request and prints the results to stderr so redirected stdout stays valid JSON. These fields are undocumented and may be missing, especially in Explore or starred results. Neither category falls back to the other, the overall record or a personal best.
 
-Use **Import JSON / GPX** to load the file. A Strava time fills an empty KOM or refreshes a previous Strava time on the same ID. Missing or invalid times leave saved records alone. Changing the KOM manually or setting **KOM last checked** protects it from refreshes. Clear the time to allow the next import to fill it again.
+Use **Import JSON / GPX** to load the file. Each Strava time independently fills a blank or refreshes a previous Strava time for the same segment ID. Missing or invalid times leave saved records alone. Editing a time or setting its last-checked date protects that category from refreshes. Clear the time to allow the next import to fill it again.
+
+**Record** defaults to KOM. The browser remembers your choice and includes it in private backups. Switching changes cycling rankings, gaps, comparisons, forecasts and the record columns in the ranking CSV. Segment JSON retains both times in seconds (`kom` and optional `qom`). Older files still work. Reimport segment details to add a missing QOM or edit it manually. A missing selected record leaves the segment unranked. Status, PRs and personal placement lists remain shared across the two views.
 
 For a PR or possible Top 10 match, the cycling table compares that effort with the saved record. For example, 2:04 against 2:01 is 3 seconds behind and takes a 4-second improvement to win outright. Check the segment and current record on Strava before planning an attempt.
 Exports may contain personal statistics and locations. Never commit them. A successful import does not establish that a course is safe or open.

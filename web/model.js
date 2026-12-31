@@ -88,12 +88,22 @@ function mergeSegment(prior,incoming){
   for(const key of ["pr","athletes","gain"]){
     if(incoming[key]!=null) result[key]=incoming[key];
   }
-  if(incoming.komSource==="strava" && (!prior.kom || prior.komSource==="strava")){
-    result.kom=incoming.kom;
-    result.komSource="strava";
-    delete result.checked;
+  for(const [key,date] of [["kom","checked"],["qom","qomChecked"]]){
+    const source=key+"Source";
+    if(incoming[key] && incoming[source]==="strava" && (!prior[key] || prior[source]==="strava")){
+      result[key]=incoming[key];
+      result[source]="strava";
+      delete result[date];
+    }
   }
   return validate(result);
+}
+
+// Only project the active record onto the legacy calculation fields in a view copy.
+function targetView(s,category){
+  return category==="QOM"
+    ? {...s,kom:s.qom??null,komSource:s.qomSource,checked:s.qomChecked}
+    : {...s};
 }
 
 function validate(s) {
@@ -102,8 +112,9 @@ function validate(s) {
       !range(s.km,0.001,1000) || !range(s.lat,-90,90) || !range(s.lon,-180,180) ||
       !range(s.grade,-40,40) || !["Gravel","Road","Unknown"].includes(s.surface) ||
       !(s.kom===null || (Number.isInteger(s.kom)&&range(s.kom,2,86400))) ||
+      (s.qom!=null && !(Number.isInteger(s.qom)&&range(s.qom,2,86400))) ||
       (s.id!=null && !/^[1-9]\d{0,15}$/.test(String(s.id)))) {
-    throw Error("Check segment fields, coordinates and KOM seconds.");
+    throw Error("Check segment fields, coordinates and record seconds.");
   }
   const {name,km,lat,lon,grade,surface,kom,id}=s;
   const result={name,km,lat,lon,grade,surface,kom,id:id?String(id):null};
@@ -113,6 +124,9 @@ function validate(s) {
   if(["Priority","Held","Skip"].includes(s.status))result.status=s.status;
   if(typeof s.notes==="string"&&s.notes.trim())result.notes=s.notes.slice(0,500);
   if(typeof s.checked==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.checked))result.checked=s.checked;
+  if(s.qom!=null)result.qom=s.qom;
+  if(typeof s.qomChecked==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.qomChecked))result.qomChecked=s.qomChecked;
+  if(s.qom && !result.qomChecked && s.qomSource==="strava")result.qomSource="strava";
   if(kom && !result.checked && s.komSource==="strava")result.komSource="strava";
   if(range(s.gain,0,100000))result.gain=s.gain;
   if(range(s.ramp,0,1000))result.ramp=s.ramp;
@@ -143,4 +157,4 @@ function frcEstimate(requiredW,t,cp){
   const usedKj=Math.max(0,(requiredW-cp.mftp)*t/1000);
   return {usedKj,pct:100*usedKj/cp.frcKj,overMftp:requiredW>cp.mftp};
 }
-if (typeof module!=="undefined") module.exports={mergeSegment,starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};
+if (typeof module!=="undefined") module.exports={targetView,mergeSegment,starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};

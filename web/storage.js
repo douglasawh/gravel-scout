@@ -56,6 +56,7 @@ function checkedBackup(input){
     if(c.tteSeconds!=null)profile.cp.tteSeconds=c.tteSeconds;
   }
   const result={profile,segments};
+  if(input.recordType==="QOM")result.recordType="QOM";
   if(input.placements!=null){
     const check=typeof module!=="undefined"?require("./trips").checkedPlacements:checkedPlacements;
     result.placements=check(input.placements);

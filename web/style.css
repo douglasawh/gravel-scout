@@ -29,7 +29,7 @@ button:hover,.primary{background:#c4f16a;border-color:#a6cc65}
 .primary:hover{background:#acdf48}
 label{font-weight:600;font-size:13px;display:block}
 label input,label select{display:block;width:100%;margin-top:5px;font-weight:450;font-size:15px}
-.filters{display:grid;grid-template-columns:1.25fr 1.7fr repeat(2,1fr) 1.2fr 1.2fr .8fr}
+.filters{display:grid;grid-template-columns:1.25fr 1.7fr .85fr repeat(2,1fr) 1.2fr 1.2fr .8fr}
 .scroll{overflow:auto;border:1px solid #dbe0d7;border-radius:13px;background:white}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 td,th{padding:15px 12px;border-bottom:1px solid #e8ebe4}

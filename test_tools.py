@@ -21,6 +21,8 @@ class Tools(unittest.TestCase):
                 item, = candidates(dict(row, xoms=dict(kom=value, overall="1:00", qom="1:10")))
                 self.assertEqual(item["kom"], seconds)
                 self.assertEqual(item["komSource"], "strava")
+                self.assertEqual(item["qom"], 70)
+                self.assertEqual(item["qomSource"], "strava")
                 self.assertEqual(item["pr"], 124)
         for xoms in [None, [], "2:01", {"overall": "1:00", "qom": "1:10"}] + [
                 {"kom": v} for v in (None, True, 1, 2.5, "", "-5", "2:1", "1:60",
@@ -29,6 +31,12 @@ class Tools(unittest.TestCase):
                 item, = candidates([dict(row, xoms=xoms)])
                 self.assertIsNone(item["kom"])
                 self.assertNotIn("komSource", item)
+
+        for times, expected in [({"qom": "42s"}, 42), ({"kom": "32s"}, None),
+                                ({"overall": "32s", "qom": "1:99"}, None)]:
+            item, = candidates(dict(row, xoms=times))
+            self.assertEqual(item["qom"], expected)
+            self.assertEqual("qomSource" in item, expected is not None)
 
     def test_power(self):
         self.assertEqual(peaks(enumerate([100, 200, 300, 400, 500, 600])), {1: 600, 5: 400})

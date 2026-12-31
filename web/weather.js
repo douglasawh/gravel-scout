@@ -98,7 +98,7 @@
       Number(a.terrain==="Small field")-Number(b.terrain==="Small field"):0)||
       ($("texture").selectedIndex===1?Number(b.texture==="Smooth")-Number(a.texture==="Smooth"):0)||b.reserve-a.reserve);
     if(!best.length){
-      results.textContent="No complete forecast windows. Check limits, direction, KOM, surface and filters.";return;
+      results.textContent="No complete forecast windows. Check limits, direction, selected record, surface and filters.";return;
     }
     const caption=document.createElement("p");
     caption.textContent="Best modeled starts at "+locationName+" · "+best.length+" of "+visible.length+" visible segments · "+$("mode").selectedOptions[0].text;

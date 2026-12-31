@@ -14,10 +14,10 @@ from strava_auth import authorize, fetch_json
 ROOT = "https://www.strava.com/api/v3/segments"
 
 
-def kom_seconds(row):
-    """Read only the men's record. Strava may omit xoms entirely."""
+def record_seconds(row, category):
+    """Read the selected record only. Strava may omit xoms entirely."""
     xoms = row.get("xoms")
-    value = xoms.get("kom") if isinstance(xoms, dict) else None
+    value = xoms.get(category) if isinstance(xoms, dict) else None
     if isinstance(value, str):
         value = value.strip()
         if re.fullmatch(r"[0-9]{1,5}s?", value):
@@ -39,9 +39,11 @@ def candidates(payload):
         grade = row["avg_grade"] if "avg_grade" in row else row["average_grade"]
         item = dict(id=str(row["id"]), name=row["name"], lat=lat, lon=lon,
                     km=round(row["distance"] / 1000, 5), grade=grade,
-                    surface="Unknown", kom=kom_seconds(row))
-        if item["kom"] is not None:
-            item["komSource"] = "strava"
+                    surface="Unknown")
+        for category in ("kom", "qom"):
+            item[category] = record_seconds(row, category)
+            if item[category] is not None:
+                item[category + "Source"] = "strava"
         polyline = row.get("points") or (row.get("map") or {}).get("polyline")
         if polyline:
             item["points"] = polyline
@@ -102,9 +104,11 @@ def main():
     if not rows:
         sys.exit("No eligible cycling segments returned.")
     if args.segment:
-        kom = rows[0]["kom"]
-        print(f"Strava KOM: {kom} s" if kom else "No usable Strava KOM. Check the segment manually.",
-              file=sys.stderr)
+        for category in ("kom", "qom"):
+            seconds = rows[0][category]
+            label = category.upper()
+            print(f"Strava {label}: {seconds} s" if seconds else
+                  f"No usable Strava {label}. Check the segment manually.", file=sys.stderr)
     print(json.dumps(rows, indent=2))
 
 

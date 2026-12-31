@@ -35,7 +35,8 @@ function sensitivity(s,profile,wind){
 }
 
 function rankCSV(rows,scenario){
-  const headings=["collection","bike","attempt","wind","gravel_crr","power_percent","name","strava_id","status","kom_checked","km","grade_percent","surface","kom_seconds",
+  const category=scenario.recordType==="QOM"?"qom":"kom";
+  const headings=["collection","bike","attempt","wind","gravel_crr","power_percent","name","strava_id","status",category+"_checked","km","grade_percent","surface",category+"_seconds",
     "pr_seconds","athletes","km_from_start","target_kmh","solo_w","group_w","available_w","reserve_percent",
     "curve_source","effective_cda","bike_kg","approach_km","crossover_km","early_pull_pct","late_pull_pct","your_pull_pct","follower_drag_pct","position","pair_min_minutes","condition","km_from_drive","possible_record","start_name"];
   const quote=value=>{

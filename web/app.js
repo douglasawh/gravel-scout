@@ -20,7 +20,7 @@ const demo = [
   ["Lake country loop",78,0,8970,45.23,-93.87],
   ["Ridge crossing",22,0.2,2310,44.59,-93.75],
   ["Paved connector",5,0,400,45.09,-93.58,"Road"]
-].map(([name,km,grade,kom,lat,lon,surface="Gravel"],i)=>({name,km,grade,kom,lat,lon,surface,athletes:i===3?16:undefined,heading:[85,205,270,180,45,135,310][i]}));
+].map(([name,km,grade,kom,lat,lon,surface="Gravel"],i)=>({name,km,grade,kom,qom:[193,996,16,391,9600,2463,425][i],lat,lon,surface,athletes:i===3?16:undefined,heading:[85,205,270,180,45,135,310][i]}));
 const escapeText = v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const clock = t=>t ? [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(v=>String(v).padStart(2,"0")).join(":").replace(/^00:/,"") : "—";
 const watts = v=>v==null?"—":Math.round(v)+" W";
@@ -188,6 +188,9 @@ for(const id of ["corridor","texture","widthKm"])$(id).onchange=()=>{
 };
 showRecords();
 function draw(){
+  const category=data.recordType==="QOM"?"QOM":"KOM";
+  $("recordType").value=category;
+  $("recordHeading").textContent=category;
   $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
   const surface = $("surface").value, duration = $("duration").selectedIndex;
@@ -201,7 +204,7 @@ function draw(){
   $("radius").disabled=!!line||reviewing;$("seeTrip").disabled=!line;
   $("tripBadge").textContent="· "+originPlace().name+" · "+$("corridor").selectedOptions[0].text+(line?" ± "+width+" km":"")+" · "+$("texture").value;
   const candidates = filterRows((isDemo()?demo:data.segments)
-    .map((s,i)=>estimate({...s,i,record:isDemo()?null:findRecord(s),placement:isDemo()?null:findTop(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
+    .map((s,i)=>estimate({...targetView(s,category),i,record:isDemo()?null:findRecord(s),placement:isDemo()?null:findTop(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
     .filter(s=>texture!==2||s.texture==="Smooth")
     .filter(s=>!group||(s.kom&&s.kom>=current.pair.minMinutes*60))
     .filter(s=>(line?s.gap<=width:reviewing||s.dist<=radius) && (surface==="All"||surface===s.surface)
@@ -227,12 +230,12 @@ function draw(){
   const partial=p.sources?.some(v=>v==="Example"||v==="Unverified"||v==="Estimated"||v==="Interrupted");
   $("lead").textContent=(isDemo()?"Fictional demo":"My segments")+"  /  "+(p.curveName||(p.custom?(partial||!p.sources?"Partly unverified curve":"Custom power curve"):"Example power curve"));
   $("winner").textContent=top?.name || (rows.length?"Review segment details":"No matching segments");
-  $("detail").textContent=top ? "Beat "+clock(top.kom)+" with "+clock(top.kom-1)+" at "+(top.speed*3.6).toFixed(1)+" km/h" : "Add a segment or adjust the filters.";
-  $("summary").textContent=top ? $("mode").selectedOptions[0].text+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available · "+top.source : "Set the KOM and surface to rank a segment.";
+  $("detail").textContent=top ? "Beat "+category+" "+clock(top.kom)+" with "+clock(top.kom-1)+" at "+(top.speed*3.6).toFixed(1)+" km/h" : "Add a segment or adjust the filters.";
+  $("summary").textContent=top ? $("mode").selectedOptions[0].text+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available · "+top.source : "Set the "+category+" and surface to rank a segment.";
   const scale=line||reviewing?rows.reduce((n,s)=>Math.max(n,s.dist),1):radius;
   $("count").textContent=reviewing?rows.length+" possible matches across all locations":rows.length+" starts within "+(line?width+" km of "+$("corridor").selectedOptions[0].text:radius+" km of "+originPlace().name);
   $("note").textContent=(isDemo()?"All demo locations and records are invented. ":"")+
-    "Unranked entries need a surface and KOM, a target within your power curve and positive modeled power. Check the route before attempting.";
+    "Unranked entries need a surface and "+category+", a target within your power curve and positive modeled power. Check the route before attempting.";
   $("radar").innerHTML='<g stroke="#79a89a" fill="none" opacity=".6"><circle r="99"/><circle r="66"/><circle r="33"/><path d="M-99 0H99M0 -99V99"/></g><text x="-5" y="-104" fill="white" font-size="12">N</text><circle r="4" fill="white"/>'+
     rows.map(s=>'<circle cx="'+99*s.east/scale+'" cy="'+(-99*s.north/scale)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
   $("rankRows").innerHTML=rows.map(s=>{
@@ -297,6 +300,7 @@ function clearRefine(){
 $("clearRefine").onclick=()=>{clearRefine();draw();};
 $("refine").oninput=draw;
 for (const el of document.querySelectorAll(".filters select,.filters input")) el.onchange=()=>{
+  data.recordType=$("recordType").value;
   p.active=+$("bike").value;
   persist();
 };
@@ -328,6 +332,7 @@ function segment(i,seed){
   edit(i==null?"Add segment":"Edit segment",field("name","Name",s.name)+
     '<div class="grid">'+field("km","Length · km",s.km,.001,1000)+field("grade","Average grade · %",s.grade,-40,40)+
     field("lat","Start latitude",s.lat,-90,90)+field("lon","Start longitude",s.lon,-180,180)+
+    field("qom","QOM · seconds or h:mm:ss",s.qom?clock(s.qom):"",null,null,true)+
     field("kom","KOM · seconds or h:mm:ss",s.kom?clock(s.kom):"",null,null,true)+
     '<label>Surface<select name="surface">'+["Gravel","Road","Unknown"].map(v=>'<option '+(v===s.surface?"selected":"")+'>'+v+'</option>').join("")+'</select></label></div>'+
     '<label>Gravel condition<select name="texture">'+["Unknown","Smooth","Mixed","Rough"].map(t=>'<option '+(s.texture===t?"selected":"")+'>'+t+'</option>').join("")+'</select></label>'+
@@ -337,12 +342,14 @@ function segment(i,seed){
     '<div class="grid">'+field("pr","PR · seconds or h:mm:ss",s.pr?clock(s.pr):"",null,null,true)+
     field("athletes","Rider count (optional)",s.athletes,1,100000000,true)+
     '<label>Status<select name="status">'+["Scouting","Priority","Held","Skip"].map(k=>'<option '+(s.status===k?"selected":"")+'>'+k+'</option>').join("")+'</select></label>'+
+    '<label>QOM last checked<input type="date" name="qomChecked" value="'+escapeText(s.qomChecked||"")+'"></label>'+
     '<label>KOM last checked<input type="date" name="checked" value="'+escapeText(s.checked||"")+'"></label></div>'+
     '<label>Notes<textarea name="notes" maxlength="500" rows="2">'+escapeText(s.notes||"")+'</textarea></label>'+
     (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
-      const kom=parseTime(v.kom),id=parseId(v.id);
+      const kom=parseTime(v.kom),qom=parseTime(v.qom),id=parseId(v.id);
       const komSource=kom===s.kom && id===s.id?s.komSource:undefined;
-      const item=validate({...s,...v,komSource,gain:v.gain===""?null:+v.gain,heading:v.heading===""?null:+v.heading,id,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom,pr:parseTime(v.pr),athletes:+v.athletes||null});
+      const qomSource=qom===s.qom && id===s.id?s.qomSource:undefined;
+      const item=validate({...s,...v,komSource,qom,qomSource,gain:v.gain===""?null:+v.gain,heading:v.heading===""?null:+v.heading,id,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom,pr:parseTime(v.pr),athletes:+v.athletes||null});
       if(item.local && (item.id!==s.id||item.lat!==s.lat||item.lon!==s.lon||item.km!==s.km))delete item.local;
       if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
       data.segments[i??data.segments.length]=item;
@@ -509,6 +516,7 @@ $("restoreFile").onchange=async e=>{
     if(!ok)return;
     delete p.cp;delete p.height;delete p.sources;delete p.seconds;delete p.curveName;
     Object.assign(p,restored.profile);
+    data.recordType=restored.recordType;
     data.places=restored.places;data.base=restored.base;$("corridor").value="radius";
     refreshBase();document.dispatchEvent(new Event("basechange"));
     data.segments=restored.segments;data.records=restored.records;data.placements=restored.placements;showRecords();showTop();

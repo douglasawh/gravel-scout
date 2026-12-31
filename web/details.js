@@ -55,7 +55,7 @@
     panel.showModal();
   });
   $("csv").onclick=()=>{
-    const csv=rankCSV(visible,{collection:isDemo()?"Fictional demo":"My segments",bike:p.bikes[p.active].name,
+    const csv=rankCSV(visible,{recordType:data.recordType,collection:isDemo()?"Fictional demo":"My segments",bike:p.bikes[p.active].name,
       start:originPlace().name,attempt:$("mode").value,draft:p.draft,position:$("position").value,minMinutes:+$("minMinutes").value,crr:activeProfile().bikes[p.active].crr,percent:+$("readiness").value,wind:$("windBadge").textContent.slice(2)});
     const link=document.createElement("a");
     link.download=isDemo()?"fictional-ranking.csv":"gravel-ranking.csv";
