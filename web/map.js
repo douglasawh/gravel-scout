@@ -3,6 +3,7 @@
   const canvas=document.querySelector("#map canvas"),ctx=canvas.getContext("2d");
   let home=[originPlace().lat,originPlace().lon];
   let center=home,z=9,w=0,h=0,roads=[],match=null,selected=null,drag=null;
+  let controls=null,markers=[];
   const colors={Gravel:"#af5600",Road:"#446ea3",Other:"#9468ba",Restricted:"#c4344c",Unknown:"#919c9a"};
   const world=()=>256*2**z;
   function project([lat,lon]){
@@ -69,6 +70,13 @@
     for(const s of visible) if(s.path) stroke(s.path,"#143c32",3);
     if(selected?.path) stroke(selected.path,"#01aba3",5);
     if(plan) for(const part of plan.parts) stroke(part.path,part.attempt?"#00857c":"#7522bf",5);
+    for(const event of markers){
+      const [x,y]=pixel(event.point);
+      if(x<0||x>w||y<0||y>h)continue;
+      ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);
+      ctx.fillStyle=event.type==="Sharp turn"?"#8443a0":"#b74213";ctx.fill();
+      ctx.lineWidth=2;ctx.strokeStyle="white";ctx.stroke();
+    }
     pin(home,"S","#61736c");
     visible.forEach((s,i)=>pin([s.lat,s.lon],i+1,s.i===selected?.i?"#00857c":"#153f35"));
     ctx.strokeStyle="#213c31";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(w/2-6,h/2);ctx.lineTo(w/2+6,h/2);
@@ -85,8 +93,50 @@
     while(z>3 && path.some(p=>{const [x,y]=pixel(p);return x<30||x>w-30||y<30||y>h-30;})) z--;
     render();
   }
+  function eventSummary(events){
+    const counts=new Map();
+    for(const m of events)counts.set(m.type,(counts.get(m.type)||0)+1);
+    return [...counts].map(([type,n])=>type+" × "+n).join(" · ")||"No flags found in available data.";
+  }
+  function layerWarning(result){
+    if(!controls)return "Turns only. Load a full road layer for controls and junctions.";
+    const warnings=[];
+    if(result.extent==="outside")warnings.push("Trace extends beyond the loaded area. Results are partial.");
+    if(result.extent==="unknown")warnings.push("Layer boundaries unknown. Check coverage along the trace.");
+    if(!controls.controls)warnings.push("Control coverage unverified. Rebuild older layers with osm_extract.py.");
+    if(!controls.topology)warnings.push("Missing road node IDs may hide major junctions.");
+    return warnings.join(" ");
+  }
+  function showInterruptions(path,box,message){
+    const result=traceInterruptions(path,controls);
+    markers=result.events;
+    const title=document.createElement("h3");
+    title.textContent="Potential interruptions";
+    box.append(title);
+    message(eventSummary(markers));
+    const warning=layerWarning(result);
+    if(warning)message(warning);
+    message("Orange marks nearby map features. Purple marks bends in the trace. Flags can overlap or apply to another direction. Missing flags do not mean a clear route. Obey all controls.");
+    if(!markers.length)return;
+    const list=document.createElement("div");
+    list.className="interruptions";
+    for(const m of markers){
+      const line=document.createElement("div"),button=document.createElement("button");
+      button.type="button";
+      button.textContent=(m.at/1000).toFixed(2)+" km · "+m.type+(m.angle?" "+m.angle+"°":"");
+      button.onclick=()=>{center=m.point;z=18;render();$("map").scrollIntoView({block:"center"});};
+      line.append(button);
+      if(m.id>0){
+        const link=document.createElement("a");
+        link.href="https://www.openstreetmap.org/node/"+m.id;link.target="_blank";link.rel="noreferrer";
+        link.textContent=" OSM node "+m.id+" ↗";line.append(link);
+      }
+      list.append(line);
+    }
+    box.append(list);
+  }
   function inspect(s){
-    selected=s;
+    selected=s;markers=[];
     render();
     const box=$("inspection");
     box.replaceChildren();
@@ -95,6 +145,11 @@
     box.append(heading);
     function message(text){const el=document.createElement("p");el.textContent=text;box.append(el);}
     function action(text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;box.append(b);}
+    if(s.path){
+      try{showInterruptions(s.path,box,message);}
+      catch(err){message(err.message);return;}
+      render();
+    }
     if(s.kind){
       const link=document.createElement("a");
       link.href="https://www.openstreetmap.org/way/"+s.id;link.target="_blank";link.rel="noreferrer";
@@ -180,6 +235,8 @@
     const next=readWays(payload);
     if(!next.length) throw Error("No roads with geometry found.");
     const index=onlyGravel?null:surfaceIndex(next,next[0].path[0]);
+    controls=onlyGravel?null:interruptionIndex(payload,next);
+    markers=[];
     limited=onlyGravel;
     prospects=gravelRoads(next).map(r=>({...r,away:offset(...r.way.path[0],originPlace()).dist}));
     roadList();
@@ -202,13 +259,14 @@
     if(Date.now()<nextRequest){$("osmStatus").textContent="Please wait 15 seconds between Overpass requests.";return;}
     nextRequest=Date.now()+15000;
     const bounds=[south,west,north,east].map(v=>v.toFixed(4)).join(",");
-    const filter=only?'["surface"~"^(gravel|fine_gravel|compacted|pebblestone)$"]':"";
-    const query='[out:json][timeout:20];way["highway"]'+filter+'('+bounds+');out body geom;';
+    const query=roadQuery(bounds,only);
     $("roads").disabled=true;$("osmStatus").textContent="Loading road geometry from Overpass…";
     try {
       const res=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(30000)});
       if(!res.ok) throw Error("Overpass HTTP "+res.status);
-      load(await res.json(),only);
+      const payload=await res.json();
+      payload.scout={bounds:bounds.split(",").map(Number),controls:!only};
+      load(payload,only);
     } catch(e){$("osmStatus").textContent=e.message+". Try later or open local Overpass JSON.";}
     finally{$("roads").disabled=false;}
   };
@@ -313,6 +371,10 @@
       }
       const info=Object.entries(result.share).map(([k,v])=>k+" "+(100*v).toFixed(1)+"%").join(" · ");
       label.append(" "+s.name+" · "+info+(mismatch?" · check length":"")+" · current "+s.surface);
+      const flags=traceInterruptions(s.path,controls);
+      const detail=document.createElement("span");
+      detail.textContent=eventSummary(flags.events)+" "+layerWarning(flags);
+      label.append(document.createElement("br"),detail);
       const show=document.createElement("button");
       show.textContent="Inspect";
       show.onclick=()=>{fit(s.path);inspect(s);$("map").scrollIntoView({block:"center"});};
@@ -390,6 +452,6 @@
     if(priorLine!==tripLine()||priorFilter!==filter){
       priorLine=tripLine();priorFilter=filter;roadList();
     }
-    selected=null;$("inspection").replaceChildren();resetPlan(true);});
+    selected=null;markers=[];$("inspection").replaceChildren();resetPlan(true);});
   new ResizeObserver(render).observe(canvas);
 })();

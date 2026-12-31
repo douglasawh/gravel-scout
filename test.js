@@ -382,3 +382,41 @@ assert.equal(placementComparisons([closeRide],[...targets,targets[0]],"KOM","gai
 assert.equal(placementComparisons([closeRide],[{...targets[0],kom:35}],"KOM","gain")[0].gain,null);
 assert.equal(placementComparisons([{...closeRide,sport:"Virtual Ride"}],targets,"KOM","gain")[0].time,null);
 console.log("Top 10 record comparison checks passed");
+
+{
+  const {roadQuery,interruptionIndex,traceInterruptions}=geo;
+  const bounds=[44.99,-93.01,45.01,-92.99];
+  const query=roadQuery(bounds.join(","),false);
+  assert.ok(query.includes("traffic_signals")&&query.includes("level_crossing")&&query.includes("stop"));
+  assert.ok(!roadQuery(bounds.join(","),true).includes("node["));
+  const node=(id,lat,tags,lon=-93)=>({type:"node",id,lat,lon,tags});
+  const layer={scout:{bounds,controls:true},elements:[
+    node(1,45.001,{highway:"traffic_signals"}),
+    node(2,45.00106,{crossing:"traffic_signals"}),
+    node(3,45.002,{highway:"stop"}),
+    node(4,45.003,{railway:"level_crossing"}),
+    node(5,45.004,{highway:"stop"},-92.9995)
+  ]};
+  const main={path:[[45,-93],[45.004,-93],[45.005,-93]],nodes:[10,11,12],tags:{highway:"residential"}};
+  const cross={path:[[45.004,-93.001],[45.004,-93],[45.004,-92.999]],nodes:[20,11,22],tags:{highway:"primary"}};
+  const index=interruptionIndex(layer,[main,cross]);
+  const route=[[45,-93],[45.005,-93]];
+  const result=traceInterruptions(route,index);
+  assert.equal(result.extent,"inside");
+  assert.deepEqual(result.events.map(e=>e.type),["Signal","Stop sign","Rail crossing","Major junction"]);
+  assert.ok(Math.abs(result.events[0].at-111)<6);
+  assert.equal(traceInterruptions([...route].reverse(),index).events[0].type,"Major junction");
+  const bridge=interruptionIndex(layer,[main,{...cross,nodes:[20,21,22]}]);
+  assert.equal(traceInterruptions(route,bridge).events.length,3);
+  assert.equal(traceInterruptions([...route,[45.02,-93]],index).extent,"outside");
+  assert.equal(traceInterruptions(route,null).extent,"none");
+  assert.equal(traceInterruptions(route,interruptionIndex({elements:[]},[main])).extent,"unknown");
+  assert.equal(interruptionIndex(layer,[{...main,nodes:null}]).topology,false);
+  assert.equal(traceInterruptions([...route,route[0]],index).events.filter(e=>e.type==="Signal").length,2);
+  const bend=traceInterruptions([...route,route[1],[45.005,-92.999]],null);
+  assert.equal(bend.events.length,1);
+  assert.equal(bend.events[0].angle,90);
+  assert.equal(bend.events[0].type,"Sharp turn");
+  assert.equal(traceInterruptions([[45,-93],[45.001,-93.00001],[45.002,-93]],null).events.length,0);
+  console.log("Mapped control, junction and bend checks passed");
+}

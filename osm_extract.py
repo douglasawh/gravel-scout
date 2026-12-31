@@ -39,10 +39,23 @@ def intersects(a, b, box):
     return True
 
 
-def ways(source, box, gravel_only):
+def elements(source, box, gravel_only):
     import osmium
     processor = osmium.FileProcessor(str(source)).with_locations()
     for way in processor:
+        if way.is_node():
+            if gravel_only or not way.location.valid():
+                continue
+            lat, lon = way.location.lat, way.location.lon
+            if not (box[0] <= lat <= box[2] and box[1] <= lon <= box[3]):
+                continue
+            tags = way.tags
+            if (tags.get("highway") in ("traffic_signals", "stop")
+                    or tags.get("railway") in ("crossing", "level_crossing")
+                    or tags.get("crossing") == "traffic_signals"):
+                yield dict(type="node", id=way.id, lat=lat, lon=lon,
+                           tags={t.k: t.v for t in tags if t.k in ("highway", "railway", "crossing")})
+            continue
         if not way.is_way() or "highway" not in way.tags:
             continue
         if gravel_only and way.tags.get("surface") not in GRAVEL:
@@ -69,15 +82,17 @@ def ways(source, box, gravel_only):
 def build(source, box, gravel_only):
     rows = []
     size = 512
-    for way in ways(source, box, gravel_only):
-        row = json.dumps(way, separators=(",", ":"))
+    has_roads = False
+    for element in elements(source, box, gravel_only):
+        has_roads |= element["type"] == "way"
+        row = json.dumps(element, separators=(",", ":"))
         size += len(row)+1
         if size > MAX_BYTES:
             raise ValueError("Layer exceeds 25 MB. Reduce --km or use --gravel-only for scouting.")
         rows.append(row)
-    if not rows:
+    if not has_roads:
         raise ValueError("No matching roads. Check extract coverage, tags and coordinates.")
-    meta = dict(gravelOnly=gravel_only, bounds=box,
+    meta = dict(gravelOnly=gravel_only, controls=not gravel_only, bounds=box,
                 attribution="© OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright")
     return '{"scout":'+json.dumps(meta)+',"elements":['+",".join(rows)+"]}"
 

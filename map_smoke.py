@@ -85,7 +85,7 @@ def check_map(page, origin):
     # Exercise a binary local map independently of the mocked network layer.
     fixture="""<osm version="0.6">
         <node id="1" lat="44.985" lon="-93.276"/>
-        <node id="2" lat="44.987" lon="-93.276"/>
+        <node id="2" lat="44.987" lon="-93.276"><tag k="highway" v="traffic_signals"/></node>
         <node id="3" lat="44.987" lon="-93.273"/>
         <way id="10"><nd ref="1"/><nd ref="2"/>
         <tag k="name" v="Local test road"/><tag k="highway" v="track"/>
@@ -106,6 +106,11 @@ def check_map(page, origin):
                                                "buffer":layer.encode()})
             expect(page.locator("#prospectList")).to_contain_text("Local test road")
             expect(page.locator("#osmStatus")).to_contain_text("1 road loaded" if only else "2 roads loaded")
+            page.get_by_role("button", name="Inspect road", exact=True).first.click()
+            expect(page.locator("#inspection")).to_contain_text("Turns only" if only else "Signal × 1")
+        page.locator(".interruptions button").first.click()
+        expect(page.locator("#mapState")).to_contain_text("zoom 18")
+        expect(page.locator(".interruptions a").first).to_have_attribute("href", "https://www.openstreetmap.org/node/2")
     assert not errors, errors
 
 

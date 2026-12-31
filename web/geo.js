@@ -139,3 +139,112 @@ function allowedDirections(tags){
   return ["0","no","false"].includes(rule)?[1,-1]:[];
 }
 if(typeof module!=="undefined")Object.assign(module.exports,{gravelRoads,allowedDirections});
+
+// Only the map viewport is sent to Overpass. Match the private trace locally.
+function roadQuery(bounds,only){
+  const box="("+bounds+");";
+  const road='way["highway"]';
+  const body=only?road+'["surface"~"^(gravel|fine_gravel|compacted|pebblestone)$"]'+box:
+    "("+road+box+'node["highway"~"^(traffic_signals|stop)$"]'+box+
+    'node["crossing"="traffic_signals"]'+box+'node["railway"~"^(crossing|level_crossing)$"]'+box+");";
+  return "[out:json][timeout:20];"+body+"out body geom;";
+}
+
+function interruptionIndex(payload,ways){
+  const cells=new Map(),junctions=new Map();
+  const origin=ways[0].path[0],scale=111195*Math.cos(origin[0]*DEG);
+  const grid=p=>[Math.floor((p[1]-origin[1])*scale/60),Math.floor((p[0]-origin[0])*111195/60)];
+  function add(id,point,type){
+    const k=grid(point).join(",");
+    if(!cells.has(k))cells.set(k,[]);
+    cells.get(k).push({id,point,type});
+  }
+  let topology=true;
+  for(const n of payload.elements){
+    if(n.type!=="node"||!Number.isSafeInteger(n.id)||!validPoint([n.lat,n.lon]))continue;
+    const t=n.tags||{},put=type=>add(n.id,[n.lat,n.lon],type);
+    if(t.highway==="traffic_signals"||t.crossing==="traffic_signals")put("Signal");
+    if(t.highway==="stop")put("Stop sign");
+    if(["crossing","level_crossing"].includes(t.railway))put("Rail crossing");
+  }
+  // Three distinct arms avoid counting mere way splits or grade-separated crossings.
+  function linked(w){
+    return Array.isArray(w.nodes)&&w.nodes.length===w.path.length&&w.nodes.every(Number.isSafeInteger);
+  }
+  for(const w of ways){
+    if(!linked(w)){topology=false;continue;}
+    if(!/^(trunk|primary|secondary|tertiary)(_link)?$/.test(w.tags.highway))continue;
+    w.nodes.forEach((id,i)=>junctions.set(id,{point:w.path[i],arms:new Set()}));
+  }
+  for(const w of ways){
+    if(!linked(w)||/^(footway|steps|pedestrian|construction|proposed|platform|corridor)$/.test(w.tags.highway))continue;
+    w.nodes.forEach((id,i)=>{
+      const j=junctions.get(id);
+      if(!j)return;
+      for(const neighbor of [w.nodes[i-1],w.nodes[i+1]])
+        if(neighbor!=null&&neighbor!==id)j.arms.add(neighbor);
+    });
+  }
+  for(const [id,j] of junctions)if(j.arms.size>=3)add(id,j.point,"Major junction");
+  const box=payload.scout?.bounds;
+  const bounded=Array.isArray(box)&&box.length===4&&box.every(Number.isFinite);
+  function nearby(point){
+    const [x,y]=grid(point),hits=[];
+    for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++){
+      const bucket=cells.get(i+","+j);
+      if(bucket)for(const hit of bucket)hits.push(hit);
+    }
+    return hits;
+  }
+  return {nearby,topology,controls:payload.scout?.controls===true,
+    contains:p=>bounded?p[0]>=box[0]&&p[0]<=box[2]&&p[1]>=box[1]&&p[1]<=box[3]:null};
+}
+
+function traceInterruptions(path,index){
+  const events=[],dist=[0],points=[path[0]];
+  let length=0;
+  for(const b of path.slice(1)){
+    const a=points.at(-1),d=leg(a,b);
+    if(!d.m)continue;
+    if(length+d.m>1500000)throw Error("Trace too long.");
+    // Sample even long straight edges, including traces with very few vertices.
+    const count=Math.ceil(d.m/10);
+    for(let j=1;j<=count;j++){
+      const t=j/count;
+      points.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);
+      dist.push(length+t*d.m);
+    }
+    length+=d.m;
+  }
+  const recent=new Map();
+  function note(event,quality){
+    const last=recent.get(event.type);
+    if(last && event.at-last.at<=25 && leg(event.point,last.point).m<=25){
+      if(quality>last.quality+1e-6)Object.assign(last,event,{quality});
+      return;
+    }
+    event.quality=quality;events.push(event);recent.set(event.type,event);
+  }
+  let before=0,after=0;
+  for(let i=0;i<points.length;i++){
+    const point=points[i],at=dist[i];
+    if(index)for(const hit of index.nearby(point)){
+      if(!i)continue;
+      const a=points[i-1],d=leg(a,point),v=leg(a,hit.point);
+      const t=Math.max(0,Math.min(1,(d.east*v.east+d.north*v.north)/(d.m*d.m)));
+      const distance=Math.hypot(v.east-t*d.east,v.north-t*d.north);
+      if(distance<=15)note({...hit,at:dist[i-1]+t*d.m},-distance);
+    }
+    while(before<i&&dist[before+1]<=at-20)before++;
+    while(after<points.length-1&&dist[after]<at+20)after++;
+    if(at-dist[before]<15||dist[after]-at<15)continue;
+    const incoming=leg(points[before],point),outgoing=leg(point,points[after]);
+    if(Math.min(incoming.m,outgoing.m)<10)continue;
+    const angle=Math.abs((outgoing.bearing-incoming.bearing+540)%360-180);
+    if(angle>=60)note({type:"Sharp turn",angle:Math.round(angle),point,at},angle);
+  }
+  const extent=!index?"none":index.contains(path[0])===null?"unknown":
+    path.every(index.contains)?"inside":"outside";
+  return {events:events.sort((a,b)=>a.at-b.at),extent,length};
+}
+if(typeof module!=="undefined")Object.assign(module.exports,{roadQuery,interruptionIndex,traceInterruptions});

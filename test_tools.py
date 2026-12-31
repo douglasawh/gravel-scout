@@ -185,8 +185,11 @@ class Tools(unittest.TestCase):
         from osm_extract import build,bounds
         fixture="""<osm version="0.6">
           <node id="1" lat="45" lon="-93.01"/>
-          <node id="2" lat="45" lon="-92.99"/>
+          <node id="2" lat="45" lon="-92.99"><tag k="highway" v="traffic_signals"/></node>
           <node id="3" lat="45.002" lon="-92.99"/>
+          <node id="4" lat="45.004" lon="-92.99"><tag k="highway" v="stop"/></node>
+          <node id="5" lat="45.005" lon="-92.99"><tag k="railway" v="level_crossing"/></node>
+          <node id="6" lat="46" lon="-92.99"><tag k="highway" v="stop"/></node>
           <way id="10"><nd ref="1"/><nd ref="2"/>
           <tag k="highway" v="track"/><tag k="surface" v="gravel"/>
           <tag k="access:conditional" v="private @ (winter)"/></way>
@@ -198,8 +201,11 @@ class Tools(unittest.TestCase):
             path.write_text(fixture)
             box=bounds(45,-93,2)
             full=json.loads(build(path,box,False))
-            self.assertEqual(len(full["elements"]),2)
-            self.assertEqual(full["elements"][1]["nodes"],[2,3])
+            self.assertTrue(full["scout"]["controls"])
+            self.assertEqual([n["id"] for n in full["elements"] if n["type"]=="node"], [2,4,5])
+            roads=[w for w in full["elements"] if w["type"]=="way"]
+            self.assertEqual(len(roads),2)
+            self.assertEqual(roads[1]["nodes"],[2,3])
             filtered=json.loads(build(path,box,True))
             self.assertEqual(len(filtered["elements"]),1)
             self.assertIn("access:conditional",filtered["elements"][0]["tags"])

@@ -131,13 +131,29 @@ Use **Map** on any row to center its start and trace. In **Explore roads & segme
 
 ```
 [out:json][timeout:20];
-way["highway"]({{bbox}});
+(
+  way["highway"]({{bbox}});
+  node["highway"~"^(traffic_signals|stop)$"]({{bbox}});
+  node["crossing"="traffic_signals"]({{bbox}});
+  node["railway"~"^(crossing|level_crossing)$"]({{bbox}});
+);
 out body geom;
 ```
 
 Select a traced segment after loading roads to see estimated length shares. Samples are spaced at most 25 m apart. We compare line orientation within 35 degrees and search within 18 m. Competing surface classes within 4 m of the closest match count as ambiguous. Generic unpaved is separate from gravel, compacted, pebblestone and fine gravel. At least 85% of the full trace must match a single supported surface before manual acceptance. Restricted matches or a length discrepancy above 15% block suggestions. Tags, access checks and GPS geometry can be incomplete. Verify manually. This regional matcher is designed for Minnesota, not traces crossing the antimeridian.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under ODbL. Preserve relevant attribution and license obligations when sharing derived data.
+
+### Check for interruptions before choosing a training route
+
+Choose **Map** on a traced segment. For a small area, leave **Gravel search** off and choose **Load visible roads**. For longer segments, build a full layer with `osm_extract.py` centered on the trace and use **Open OSM JSON**. Rebuild older extracts for signal, stop and rail data. **Review visible traces** compares counts alongside surface coverage. The flags do not change power estimates or leaderboard rankings.
+
+The inspection panel lists distances from the trace start. Select a distance to zoom to the feature. Orange dots indicate nearby mapped features. OSM links open the source node. Purple dots indicate turns detected in the trace even without a road layer. Start pins alone are insufficient.
+
+- The matcher looks within 15 m for signals, stop signs, rail crossings and major junctions. Same-type hits within 25 m along the trace and within 25 m of each other are grouped. A junction and a signal may describe the same location.
+- Major junctions need at least three distinct road arms sharing a mapped node on a trunk, primary, secondary or tertiary road or link. Crossing lines alone do not count. Controls may apply to a side street, path or opposite direction.
+- Sharp turns use a heading change of at least 60 degrees over roughly 20 m on each side. Simplified geometry and GPS noise can create or hide bends.
+- A layer boundary describes the requested area only. Tags and extracts can be incomplete. These are review flags, not expected stops or time penalties. Check the route and obey traffic controls.
 
 ## Wind scenarios and forecasts
 
