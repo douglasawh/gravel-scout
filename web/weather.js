@@ -70,7 +70,7 @@
     const starts=hours.map((h,i)=>({i,ms:h.ms,local:Number(localHour.format(h.ms))}))
       .filter(v=>v.ms>now&&v.local>=first&&v.local<=last);
     for(const s of visible){
-      if(!s.kom||s.kom>21601||s.surface==="Unknown"||(!s.path&&s.heading==null))continue;
+      if(!s.kom||s.kom>28801||s.surface==="Unknown"||(!s.path&&s.heading==null))continue;
       let winner=null;
       for(const start of starts){
         const series=completeWindow(hours,start.i,s.kom-1,limits);

@@ -64,7 +64,7 @@ function draw(){
   $("summary").textContent=top ? $("mode").value+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available" : "Set the KOM and surface to rank a segment.";
   $("count").textContent=rows.length+" starts within "+radius+" km of North Loop";
   $("note").textContent=(isDemo()?"All demo locations and records are invented. ":"")+
-    "Unranked entries need a surface and KOM, a target within 1 s–6 h and positive modeled power. Check the route before attempting.";
+    "Unranked entries need a surface and KOM, a target within your power curve and positive modeled power. Check the route before attempting.";
   $("radar").innerHTML='<g stroke="#79a89a" fill="none" opacity=".6"><circle r="99"/><circle r="66"/><circle r="33"/><path d="M-99 0H99M0 -99V99"/></g><text x="-5" y="-104" fill="white" font-size="12">N</text><circle r="4" fill="white"/>'+
     rows.map(s=>'<circle cx="'+99*s.east/radius+'" cy="'+(-99*s.north/radius)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
   document.querySelector("tbody").innerHTML=rows.map(s=>{
@@ -228,8 +228,15 @@ $("file").onchange=async e=>{
       return;
     }
     if(items?.wattsBySecond){
-      const times=p.seconds||durations;
-      $("profile").click();
+      const previous=p.seconds||durations;
+      const extra=Object.entries(items.wattsBySecond)
+        .filter(([key,w])=>/^[1-9]\d{0,4}$/.test(key)&&+key<=28800&&Number.isFinite(w)&&w>0&&w<=3500)
+        .map(([key])=>Number(key));
+      const times=[...new Set([...previous,...extra])].sort((a,b)=>a-b);
+      if(!extra.length||times.length>100)throw Error("Check power durations and values.");
+      const indices=times.map(t=>previous.indexOf(t));
+      editRider({...p,seconds:times,watts:indices.map(i=>p.watts[i]),
+        sources:indices.map(i=>p.sources?.[i]||(p.custom?"Unverified":"Example"))});
       let count=0;
       times.forEach((t,i)=>{
         const w=items.wattsBySecond[t];

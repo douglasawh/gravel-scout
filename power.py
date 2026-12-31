@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 import sys
 
-DURATIONS = (1, 5, 15, 30, 60, 180, 300, 600, 1200, 3600, 7200, 14400, 21600)
+DURATIONS = (1, 5, 15, 30, 60, 180, 300, 600, 1200, 3600, 5400, 7200, 10800, 14400, 18000, 21600, 28800)
 
 
 def peaks(samples):

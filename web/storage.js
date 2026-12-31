@@ -6,7 +6,7 @@ function checkedBackup(input){
   const valid=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
   const times=p?.seconds??backupModel.durations;
   if(!Array.isArray(times)||times.length<2||times.length>100||
-    times.some((t,i)=>!Number.isInteger(t)||t<1||t>21600||(i&&t<=times[i-1])))throw Error("Invalid power durations.");
+    times.some((t,i)=>!Number.isInteger(t)||t<1||t>28800||(i&&t<=times[i-1])))throw Error("Invalid power durations.");
   if(!p||!Array.isArray(input.segments)||!valid(p.mass,20,300)||!valid(p.draft,0,60)
     ||!Array.isArray(p.bikes)||!p.bikes.length||!Number.isInteger(p.active)||p.active<0||p.active>=p.bikes.length
     ||!Array.isArray(p.watts)||p.watts.length!==times.length

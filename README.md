@@ -1,6 +1,6 @@
 # Gravel Scout
 
-Compare solo and group-assisted Strava KOM targets, from a flying sprint to six hours. Start with a North Loop, Minneapolis search and a configurable titanium Otso Warakin. No previous attempt, server account or API key is needed to use the planner.
+Compare solo and group-assisted Strava KOM targets, from a flying sprint to eight hours with a custom curve. Start with a North Loop, Minneapolis search and a configurable titanium Otso Warakin. No previous attempt, server account or API key is needed to use the planner.
 
 **The included examples are fictional.** The power curve, mass, aerodynamic drag, rolling resistance and draft settings are placeholders. Replace them before evaluating real segments.
 
@@ -86,7 +86,7 @@ P = max(0, v × [mass × 9.81 × (grade + Crr) + 0.5 × 1.225 × CdA × v² × (
 reserve = 100 × (1 − P / available watts)
 ```
 
-Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. Group mode defaults to 22% less aerodynamic drag, which you can lower to account for taking pulls. Road Crr is fixed at 0.005. Unknown surfaces, missing records, nonpositive required power and targets outside 1 second to 6 hours are unranked.
+Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. Group mode defaults to 22% less aerodynamic drag, which you can lower to account for taking pulls. Road Crr is fixed at 0.005. Unknown surfaces, missing records, nonpositive required power and targets outside the active power curve are unranked.
 
 The default model assumes still air, a rolling start and constant average grade. It omits acceleration, entry speed, corners, elevation changes, weather, fatigue and gravel variability. Expect especially large errors for short sprints and rolling courses. Test sensitivity to Crr and draft before drawing conclusions.
 
@@ -237,4 +237,4 @@ Only use the gravel-only layer for discovery. Load a smaller full extract for su
 
 ## Custom power durations
 
-Import a JSON object with format `scout-power-1`, a name, optional massKg, and parallel arrays seconds, watts and sources. Use increasing whole seconds from 1 to 21600, nonincreasing positive watts and source labels Imported, Manual or Estimated. A custom curve replaces the previous curve after review. The app interpolates watts on log time only between supplied points. Uncovered durations stay unranked. Existing segments and bikes are preserved. Keep a backup when switching between seasonal and lifetime curves.
+Import a JSON object with format `scout-power-1`, a name, optional massKg, and parallel arrays seconds, watts and sources. Use increasing whole seconds from 1 to 28800, nonincreasing positive watts and source labels Imported, Manual or Estimated. A custom curve replaces the previous curve after review. The app interpolates watts on log time only between supplied points. Uncovered durations stay unranked. Existing segments and bikes are preserved. Keep a backup when switching between seasonal and lifetime curves.

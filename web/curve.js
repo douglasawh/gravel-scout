@@ -13,7 +13,7 @@
     const points=visible.filter(s=>s.reserve!=null);
     const required=s=>$("mode").value==="Group"?s.assisted:s.solo;
     const max=100*Math.ceil(Math.max(band[0],...points.map(s=>Math.min(required(s),band[0]*1.4)))/100);
-    const x=t=>55+720*Math.log(t)/Math.log(21600),y=w=>215-192*Math.min(w,max)/max;
+    const x=t=>55+720*Math.log(t)/Math.log(28800),y=w=>215-192*Math.min(w,max)/max;
     const svg=$("curvePlot");
     svg.replaceChildren();
     function tag(name,attrs,text){
@@ -27,7 +27,7 @@
       tag("line",{x1:55,x2:775,y1:y(level),y2:y(level),stroke:"#d9e3de"});
       tag("text",{x:48,y:y(level)+4,"text-anchor":"end"},level+" W");
     }
-    for(const [t,label] of [[1,"1s"],[5,"5s"],[30,"30s"],[120,"2m"],[600,"10m"],[3600,"1h"],[21600,"6h"]]){
+    for(const [t,label] of [[1,"1s"],[5,"5s"],[30,"30s"],[120,"2m"],[600,"10m"],[3600,"1h"],[28800,"8h"]]){
       tag("text",{x:x(t),y:239,"text-anchor":"middle"},label);
     }
     const coords=times.map((t,i)=>x(t)+","+y(band[i])).join(" ");

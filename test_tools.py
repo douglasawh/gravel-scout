@@ -178,3 +178,9 @@ class Tools(unittest.TestCase):
             self.assertEqual(len(filtered["elements"]),1)
             self.assertIn("access:conditional",filtered["elements"][0]["tags"])
             self.assertTrue(filtered["scout"]["gravelOnly"])
+
+    def test_endurance_windows(self):
+        result = peaks((t, 175) for t in range(28800))
+        for hours in (2, 3, 4, 5, 6, 8):
+            self.assertEqual(result[hours * 3600], 175)
+        self.assertNotIn(28800, peaks((t, 175) for t in range(28800) if t != 100))

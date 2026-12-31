@@ -129,3 +129,7 @@ assert.equal(estimate({...s,kom:302},customProfile,false).reserve,null);
 assert.equal(estimate({...s,kom:5},customProfile,false).reserve,null);
 assert.deepEqual(checkedBackup({profile:customProfile,segments:[]}).profile.seconds,customProfile.seconds);
 assert.throws(()=>checkedBackup({profile:{...customProfile,seconds:[1,2,2,3]},segments:[]}));
+const endurance=checkedBackup({profile:{...defaults,seconds:[5,18000,21600,28800],watts:[950,180,180,160]},segments:[]}).profile;
+assert.equal(estimate({...s,kom:28801},endurance,false).available,160);
+assert.equal(estimate({...s,kom:28802},endurance,false).reserve,null);
+assert.equal(capacity(19500,endurance.watts,endurance.seconds),180);
