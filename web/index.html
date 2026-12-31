@@ -31,6 +31,18 @@
 </nav>
 <p>Active hides segments marked Held or Skip. In range uses the selected attempt mode. Needs group means the group estimate fits your curve but the solo estimate exceeds it.</p>
 </details>
+<details id="curvePanel">
+<summary>Power curve & gravel conditions <span id="curveBadge"></span></summary>
+<nav class="controls">
+<label>Gravel rolling resistance<select id="gravelFactor"><option value="1">Bike baseline</option><option value="0.75">Firmer · −25%</option><option value="1.5">Looser · +50%</option></select></label>
+<label>Available power · %<input id="readiness" type="number" value="100" min="50" max="110" step="1"></label>
+<button id="resetScenario">Reset scenario</button>
+</nav>
+<p id="curveInfo"></p>
+<svg id="curvePlot" viewBox="0 0 800 254" role="img" aria-label="Power curve with modeled segment demands by duration"></svg>
+<div id="curveInputs"></div>
+<p>Green points are within your selected curve. Orange points need more power. The horizontal axis uses log duration. Dotted borders under the plot identify boundaries that still rely on example values. Scenario changes affect rankings, comparisons and forecast results until reload.</p>
+</details>
 <details id="conditions">
 <summary>Wind & recent precipitation <span id="windBadge">· Still air</span></summary>
 <nav class="controls">
@@ -128,11 +140,12 @@
 <h2 id="analysisTitle"></h2>
 <p id="analysisLead"></p><p id="analysisPR"></p>
 <div class="scroll"><table><thead><tr><th>Surface</th><th>Crr</th><th>Solo W</th><th>Solo time</th><th>Group W</th><th>Group time</th></tr></thead><tbody id="analysisRows"></tbody></table></div>
-<p>Watts are required to beat the current KOM by one second. Times estimate your fastest steady effort under the selected wind. A dash means no estimate. Gravel scenarios vary rolling resistance by −25% and +50%.</p>
+<p>Watts are required to beat the current KOM by one second. Times estimate your fastest steady effort under the selected wind. A dash means no estimate. Gravel scenarios vary the selected rolling resistance by −25% and +50%.</p>
 <p id="uncertainty"></p>
 <button id="closeAnalysis" class="primary">Close</button>
 </dialog>
 <script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
 <script src="analysis.js"></script><script src="details.js"></script>
+<script src="curve.js"></script>
 </html>

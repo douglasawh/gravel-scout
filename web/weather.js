@@ -64,6 +64,7 @@
     const optional=id=>$(id).value===""?null:$(id).valueAsNumber;
     const limits={gust:optional("maxGust"),temp:optional("minTemp"),rain:optional("maxRain")};
     const group=$("mode").value==="Group";
+    const profile=activeProfile();
     const best=[];
     const now=Date.now();
     const starts=hours.map((h,i)=>({i,ms:h.ms,local:Number(localHour.format(h.ms))}))
@@ -74,7 +75,7 @@
       for(const start of starts){
         const series=completeWindow(hours,start.i,s.kom-1,limits);
         if(!series)continue;
-        const row=estimate(s,p,group,{series});
+        const row=estimate(s,profile,group,{series});
         if(row.reserve!=null&&(!winner||row.reserve>winner.reserve))winner={...row,start};
       }
       if(winner)best.push(winner);

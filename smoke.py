@@ -108,6 +108,12 @@ with sync_playwright() as api:
     page.fill("[name=name]", "Second bike")
     page.click("text=Save changes")
     assert page.locator("#bike option").count() == 2
+    page.click("#curvePanel summary")
+    assert "1 imported" in page.inner_text("#curveInfo")
+    assert page.locator("#curveInputs .unverified").count()==12
+    page.select_option("#gravelFactor","1.5")
+    assert "0.01350" in page.inner_text("#curveInfo")
+    page.click("#resetScenario")
     page.click("#privacy summary")
     with page.expect_download() as backup:
         page.click("#backup")

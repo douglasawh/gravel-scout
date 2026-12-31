@@ -3,6 +3,11 @@ const $ = id=>document.getElementById(id);
 const dialog = document.querySelector("dialog"), form = document.querySelector("form");
 const data=readData();
 const p = data.profile;
+function activeProfile(){
+  const factor=Number($("gravelFactor").value);
+  const percent=Number($("readiness").value)||100;
+  return {...p,watts:p.watts.map(w=>w*percent/100),bikes:p.bikes.map(b=>({...b,crr:b.crr*factor}))};
+}
 const demo = [
   ["Orchard straight",1.8,0.1,178,45.11,-93.7],
   ["Quarry rollers",8.6,0.5,930,44.71,-93.53],
@@ -30,9 +35,10 @@ function draw(){
   $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
   const surface = $("surface").value, duration = $("duration").selectedIndex;
+  const current=activeProfile();
   const options={query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
   const rows = filterRows((isDemo()?demo:data.segments)
-    .map((s,i)=>estimate({...s,i},p,group,selectedWind))
+    .map((s,i)=>estimate({...s,i},current,group,selectedWind))
     .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
       && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
     .filter(s=>!$("historyFilter").selectedIndex || $("historyFilter").selectedIndex===(s.pr||s.local?2:1))
@@ -43,7 +49,8 @@ function draw(){
   document.dispatchEvent(new Event("shortlist"));
   $("save").disabled=isDemo() || !data.segments.length;
   const top = rows.find(s=>s.reserve!=null);
-  $("lead").textContent=(isDemo()?"Fictional demo":"My segments")+"  /  "+(p.custom?"Edited power curve":"Example power curve");
+  const partial=p.sources?.some(v=>v==="Example"||v==="Unverified");
+  $("lead").textContent=(isDemo()?"Fictional demo":"My segments")+"  /  "+(p.custom?(partial||!p.sources?"Partly unverified curve":"Custom power curve"):"Example power curve");
   $("winner").textContent=top?.name || (rows.length?"Review segment details":"No matching segments");
   $("detail").textContent=top ? "Beat "+clock(top.kom)+" with "+clock(top.kom-1)+" at "+(top.speed*3.6).toFixed(1)+" km/h" : "Add a segment or adjust the filters.";
   $("summary").textContent=top ? $("mode").value+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available" : "Set the KOM and surface to rank a segment.";
@@ -133,10 +140,15 @@ $("profile").onclick=()=>{
       const curve=durations.map((_,i)=>+v["w"+i]);
       if(curve.some((w,i)=>i&&w>curve[i-1])) throw Error("Power should stay level or decrease with duration.");
       if(!v.name.trim()) throw Error("Enter a bike name.");
-    if(v.newBike) p.active=p.bikes.length;
+      if(v.newBike) p.active=p.bikes.length;
       p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr};
       p.mass=+v.mass;p.draft=+v.draft;
-      p.custom=p.custom||curve.some((w,i)=>w!==p.watts[i]);
+      p.sources=curve.map((w,i)=>{
+        if(form.elements["w"+i].dataset.imported===String(w))return "Imported";
+        if(w!==p.watts[i])return "Manual";
+        return p.sources?.[i]||(p.custom?"Unverified":"Example");
+      });
+      p.custom=p.custom||p.sources.some(v=>v==="Imported"||v==="Manual");
       p.watts=curve;
     });
 };
@@ -174,6 +186,7 @@ $("file").onchange=async e=>{
         const w=items.wattsBySecond[t];
         if(Number.isFinite(w) && w>0 && w<=3500){
           form.elements["w"+i].value=w;
+          form.elements["w"+i].dataset.imported=String(w);
           count++;
         }
       });
@@ -212,6 +225,7 @@ $("restoreFile").onchange=async e=>{
     const restored=checkedBackup(input);
     const ok=confirm("Replace your current bikes, rider settings and segments with "+restored.profile.bikes.length+" bikes and "+restored.segments.length+" segments? Save a backup first if needed.");
     if(!ok)return;
+    delete p.sources;
     Object.assign(p,restored.profile);
     data.segments=restored.segments;
     $("storageStatus").hidden=true;

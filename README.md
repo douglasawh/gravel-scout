@@ -207,3 +207,9 @@ The wider search intentionally lacks neighboring paved and restricted roads. Mat
 Paste a segment URL or numeric ID and use whole seconds, m:ss or h:mm:ss for KOM and personal times. Optional fields include rider count, the day the KOM was checked and private notes. Use **Priority** for high-interest efforts. Active excludes **Held** and **Skip** entries while preserving them for later. Show All to recover them. These labels are manual. The app does not infer ownership from a personal record.
 
 In **Filter & sort targets**, search notes, name or ID. Select **Needs group** to isolate efforts where only the modeled group scenario fits the rider curve. Sort by proximity, length, rider count or relative PR gap. Missing values follow known ones. CSV includes the status and record-check date but excludes private notes.
+
+## Review curve coverage and early-season scenarios
+
+Open **Power curve & gravel conditions**. Imported, manually changed and example watts are labeled separately. Older saved curves without a source history are marked unverified. The plot places each visible target at its required watts and record-minus-one-second duration. Extremely high demands are clipped to the top of the chart. Hover for the value.
+
+Choose firmer or looser gravel to rerank the list without editing your saved bike. The available-power percentage lets you test scenarios such as 90% of measured peak power. It does not estimate fatigue. The comparison dialog varies rolling resistance around your current selection. Reset restores the active bike coefficient and 100% power. Scenario settings are temporary and included in ranking CSV reports.

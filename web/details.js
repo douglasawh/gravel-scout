@@ -15,13 +15,13 @@
     if(s.checked)$("analysisPR").textContent+=" Record checked "+s.checked+".";
     if(s.notes)$("analysisPR").textContent+=" "+s.notes;
     if(s.local){
-      const limit=capacity(s.local.seconds,p.watts);
+      const limit=capacity(s.local.seconds,activeProfile().watts);
       const power=s.local.watts!=null?" at "+watts(s.local.watts):"";
       const used=limit&&s.local.watts!=null?" ("+Math.round(100*s.local.watts/limit)+"% of curve at that duration)":"";
       $("analysisPR").textContent+=" Fastest estimated local match: "+clock(s.local.seconds)+power+used+". Check GPS alignment.";
     }
     $("analysisRows").replaceChildren();
-    for(const r of sensitivity(s,p,selectedWind)){
+    for(const r of sensitivity(s,activeProfile(),selectedWind)){
       const row=document.createElement("tr");
       const label=r.scale===1?"Baseline":r.scale<1?"Firmer":"Looser";
       for(const text of [label,r.crr.toFixed(5),watts(r.solo),clock(r.soloTime),watts(r.group),clock(r.groupTime)]){
@@ -37,7 +37,7 @@
   });
   $("csv").onclick=()=>{
     const csv=rankCSV(visible,{collection:isDemo()?"Fictional demo":"My segments",bike:p.bikes[p.active].name,
-      attempt:$("mode").value,wind:$("windBadge").textContent.slice(2)});
+      attempt:$("mode").value,crr:activeProfile().bikes[p.active].crr,percent:+$("readiness").value,wind:$("windBadge").textContent.slice(2)});
     const link=document.createElement("a");
     link.download=isDemo()?"fictional-ranking.csv":"gravel-ranking.csv";
     link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));

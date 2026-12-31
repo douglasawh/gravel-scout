@@ -16,7 +16,13 @@ function checkedBackup(input){
   const segments=input.segments.map(backupModel.validate);
   const ids=segments.filter(s=>s.id).map(s=>s.id);
   if(new Set(ids).size!==ids.length) throw Error("Duplicate segment IDs in backup.");
-  return {profile:{bikes,active:p.active,mass:p.mass,draft:p.draft,custom:p.custom===true,watts:p.watts.slice()},segments};
+  const profile={bikes,active:p.active,mass:p.mass,draft:p.draft,custom:p.custom===true,watts:p.watts.slice()};
+  if(p.sources!=null){
+    if(!Array.isArray(p.sources)||p.sources.length!==p.watts.length||
+       !p.sources.every(v=>["Imported","Manual","Example","Unverified"].includes(v)))throw Error("Invalid curve labels.");
+    profile.sources=p.sources.slice();
+  }
+  return {profile,segments};
 }
 function readData(){
   try{

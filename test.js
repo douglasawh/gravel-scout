@@ -96,7 +96,7 @@ console.log("Private backup validation passed");
 const fs=require("node:fs"),vm=require("node:vm");
 const context=vm.createContext({});
 for(const [,file] of fs.readFileSync("web/index.html","utf8").matchAll(/<script src="([^"]+)"/g)){
-  if(["app.js","weather.js","map.js","details.js"].includes(file))continue;
+  if(["app.js","weather.js","map.js","details.js","curve.js"].includes(file))continue;
   vm.runInContext(fs.readFileSync("web/"+file,"utf8"),context,{filename:file});
 }
 console.log("Shared browser script checks passed");
