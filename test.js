@@ -365,3 +365,20 @@ for(const city of travelCities){
   assert.ok(estimateRun(run,japanBases[0],300).dist>15);
 }
 console.log("Travel starting point checks passed");
+
+const {placementComparisons}=require("./web/trips");
+const closeRide={...placements[0],name:"Sprint",seconds:34};
+const longerRide={...placements[0],name:"Endurance",seconds:3600};
+const listed=[closeRide,longerRide,...placements];
+const targets=[{name:"Sprint",km:1.01,kom:32,qom:34},{name:"Endurance",km:1,kom:3585}];
+const gaps=placementComparisons(listed,targets,"KOM","gain");
+assert.equal(gaps[0].gap,2);
+assert.equal(gaps[0].gain,3);
+assert.equal(gaps[1].gain,16);
+assert.equal(gaps.filter(x=>x.time!=null).length,2);
+assert.equal(placementComparisons(listed,targets,"KOM","percent")[0].r.name,"Endurance");
+assert.equal(placementComparisons(listed,targets,"QOM","gain")[0].gain,1);
+assert.equal(placementComparisons([closeRide],[...targets,targets[0]],"KOM","gain")[0].match,null);
+assert.equal(placementComparisons([closeRide],[{...targets[0],kom:35}],"KOM","gain")[0].gain,null);
+assert.equal(placementComparisons([{...closeRide,sport:"Virtual Ride"}],targets,"KOM","gain")[0].time,null);
+console.log("Top 10 record comparison checks passed");

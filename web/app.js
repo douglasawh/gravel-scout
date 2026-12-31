@@ -83,18 +83,23 @@ function tripLine(){
 }
 function showTop(){
   const all=data.placements||[],sport=$("topSport").value,query=$("topSearch").value.trim().toLowerCase();
-  const rows=all.filter(r=>(sport==="All"||sport===r.sport)&&r.rank<=+$("topRank").value&&r.name.toLowerCase().includes(query))
-    .sort((a,b)=>a.rank-b.rank||b.date.localeCompare(a.date));
+  const category=data.recordType==="QOM"?"QOM":"KOM";
+  $("topRecord").textContent=category;
+  const filtered=all.filter(r=>(sport==="All"||sport===r.sport)&&r.rank<=+$("topRank").value&&r.name.toLowerCase().includes(query));
+  const rows=placementComparisons(filtered,data.segments,category,$("topOrder").value);
   $("topBadge").textContent="· "+all.length+" saved";
-  $("topStatus").textContent=rows.length+" shown · "+rows.filter(r=>r.rank===2).length+" second places";
+  $("topStatus").textContent=rows.length+" shown · "+rows.filter(x=>x.r.rank===2).length+" second places · "+rows.filter(x=>x.gain!=null).length+" comparable rides";
   $("topClear").disabled=!all.length;
   $("topRows").replaceChildren();
-  for(const r of rows){
+  for(const {r,match,time,gap,gain,percent} of rows){
     const row=$("topRows").insertRow();
-    for(const v of [r.name,r.sport,r.rank,r.km.toFixed(2),r.elev,clock(r.seconds),r.date])row.insertCell().textContent=v;
+    const record=r.sport!=="Ride"?"—":!match?"No unique match":time?clock(time):"Unknown";
+    for(const v of [r.name,r.sport,r.rank,r.km.toFixed(2),r.elev,clock(r.seconds),r.date,record,
+        gap==null?"—":gap<0?"Verify":gap===0?"Tied":gap+" s",gain==null?"—":gain+" s",
+        percent==null?"—":percent<.01?"<0.01%":percent.toFixed(2)+"%"])row.insertCell().textContent=v;
   }
 }
-for(const id of ["topSport","topRank","topSearch"])$(id).oninput=showTop;
+for(const id of ["topSport","topRank","topSearch","topOrder"])$(id).oninput=showTop;
 $("topImport").onclick=()=>{
   try{
     const rows=parsePlacements($("topInput").value);
@@ -109,6 +114,7 @@ $("topClear").onclick=()=>{
   delete data.placements;showTop();persist();
 };
 showTop();
+$("topList").ontoggle=()=>{if($("topList").open)showTop();};
 function showRecords(){
   const rows=data.records||[];
   $("recordBadge").textContent="· "+rows.length+" saved";
@@ -170,6 +176,7 @@ for(const id of ["corridor","texture","widthKm"])$(id).onchange=()=>{
 };
 showRecords();
 function draw(){
+  if($("topList").open)showTop();
   const category=data.recordType==="QOM"?"QOM":"KOM";
   $("recordType").value=category;
   $("recordHeading").textContent=category;

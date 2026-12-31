@@ -81,6 +81,23 @@ function parsePlacements(input){
 function placementIndex(rows,sport){
   return recordIndex(rows.filter(r=>r.sport===sport));
 }
+// Compare the listed effort itself, independently of today's map and PR.
+function placementComparisons(rows,segments,category,sort){
+  const find=recordIndex(segments);
+  const compared=rows.map(r=>{
+    const match=r.sport==="Ride"?find(r):null;
+    const time=match?.[category==="QOM"?"qom":"kom"]??null;
+    const gap=time==null?null:r.seconds-time;
+    const gain=gap==null||gap<0?null:gap+1;
+    return {r,match,time,gap,gain,percent:gain==null?null:100*gain/r.seconds};
+  });
+  const key=sort==="percent"?"percent":sort==="gain"?"gain":null;
+  return compared.sort((a,b)=>
+    (key?((a[key]??Infinity)-(b[key]??Infinity)):0) ||
+    a.r.rank-b.r.rank||b.r.date.localeCompare(a.r.date));
+}
+if(typeof module!=="undefined")module.exports.placementComparisons=placementComparisons;
+
 function recordGap(seconds,kom){
   if(!kom || !seconds)return "";
   const gap=seconds-kom;

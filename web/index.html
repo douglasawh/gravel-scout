@@ -54,11 +54,12 @@
 <button id="topImport">Import results</button><button id="topClear">Clear results</button>
 <label>Sport<select id="topSport"><option>All</option><option>Ride</option><option>Run</option><option>Virtual Ride</option></select></label>
 <label>Placement<select id="topRank"><option value="10">All</option><option value="3">Podium</option><option value="2">Second place</option></select></label>
+<label>Sort by<select id="topOrder"><option value="rank">Placement</option><option value="gain">Seconds to win</option><option value="percent">Percent to cut</option></select></label>
 <label>Segment name<input id="topSearch" type="search"></label>
 </nav>
 <p id="topStatus" role="status"></p>
-<div class="recordScroll"><table><thead><tr><th>Segment</th><th>Sport</th><th>Rank</th><th>km</th><th>Elev m</th><th>Time</th><th>Date</th></tr></thead><tbody id="topRows"></tbody></table></div>
-<p>Sorted by placement, then most recent. Possible matches appear on saved cycling and running targets of the same sport. Verify direction and record time. Virtual rides stay separate.</p>
+<div class="recordScroll"><table><thead><tr><th>Segment</th><th>Sport</th><th>Rank</th><th>km</th><th>Elev m</th><th>Time</th><th>Date</th><th id="topRecord">KOM</th><th>Behind</th><th>To win</th><th>Cut</th></tr></thead><tbody id="topRows"></tbody></table></div>
+<p>Ride gaps compare the listed time with the selected record across all saved cycling segments. Matches require one name and distance within 10 m. Verify direction and current record. To win means one second faster. Cut is the percentage of your listed time to save. Runs and virtual rides stay separate.</p>
 </details>
 <details id="personalList">
 <summary>My records <span id="recordBadge"></span></summary>
