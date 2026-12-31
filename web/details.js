@@ -1,0 +1,38 @@
+"use strict";
+(()=>{
+  const panel=$("analysis");
+  $("closeAnalysis").onclick=()=>panel.close();
+  document.querySelector("tbody").addEventListener("click",e=>{
+    if(e.target.dataset.analyze==null)return;
+    const s=visible.find(row=>row.i===+e.target.dataset.analyze);
+    if(!s||s.reserve==null)return;
+    $("analysisTitle").textContent=s.name;
+    const solo=s.solo<=s.available,group=s.assisted<=s.available;
+    const message=solo?"Within modeled solo power":group?"Group assistance could close the gap":"Above modeled group power";
+    $("analysisLead").textContent=message+" · "+clock(s.kom-1)+" target · "+watts(s.available)+" available";
+    const improvement=s.pr?Math.max(0,s.pr-s.kom+1):null;
+    $("analysisPR").textContent=improvement==null?"No personal effort required.":improvement+" seconds to gain from your PR.";
+    $("analysisRows").replaceChildren();
+    for(const r of sensitivity(s,p,selectedWind)){
+      const row=document.createElement("tr");
+      const label=r.scale===1?"Baseline":r.scale<1?"Firmer":"Looser";
+      for(const text of [label,r.crr.toFixed(5),watts(r.solo),clock(r.soloTime),watts(r.group),clock(r.groupTime)]){
+        const cell=document.createElement("td");cell.textContent=text;row.append(cell);
+      }
+      $("analysisRows").append(row);
+    }
+    $("uncertainty").textContent=(s.kom<60?"Short sprint: entry speed and acceleration can dominate. ":"")+
+      (s.grade<0?"Downhill: braking and turns are not modeled. ":"")+
+      (s.kom>3600?"Long effort: allow for fatigue, fueling and wind changes. ":"")+
+      (p.custom?"Check any remaining example watts.":"Example power curve in use.");
+    panel.showModal();
+  });
+  $("csv").onclick=()=>{
+    const csv=rankCSV(visible,{collection:isDemo()?"Fictional demo":"My segments",bike:p.bikes[p.active].name,
+      attempt:$("mode").value,wind:$("windBadge").textContent.slice(2)});
+    const link=document.createElement("a");
+    link.download=isDemo()?"fictional-ranking.csv":"gravel-ranking.csv";
+    link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+})();

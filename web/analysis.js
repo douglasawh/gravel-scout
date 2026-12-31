@@ -1,0 +1,50 @@
+"use strict";
+if(typeof module!=="undefined") var {estimate}=require("./model");
+
+// Find the quickest whole second supported by this model, within measured durations.
+// Test every duration boundary before binary search so a steep curve cannot hide a bracket.
+function finishTime(s,profile,group,wind){
+  if(!s.kom||s.surface==="Unknown")return null;
+  const passes=t=>{
+    const row=estimate({...s,kom:t+1},profile,group,wind);
+    return row.reserve!=null && row.reserve>=0;
+  };
+  let lower=0;
+  for(const upper of [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600]){
+    if(!passes(upper)){lower=upper;continue;}
+    let hi=upper;
+    while(hi-lower>1){
+      const mid=Math.floor((hi+lower)/2);
+      if(passes(mid))hi=mid;else lower=mid;
+    }
+    return hi;
+  }
+  return null;
+}
+
+function sensitivity(s,profile,wind){
+  const bike=profile.bikes[profile.active];
+  const scales=s.surface==="Gravel"?[.75,1,1.5]:[1];
+  return scales.map(scale=>{
+    const crr=s.surface==="Gravel"?bike.crr*scale:.005;
+    const changed={...profile,active:0,bikes:[{...bike,crr}]};
+    const row=estimate(s,changed,false,wind);
+    return {scale,crr,solo:row.solo,group:row.assisted,
+      soloTime:finishTime(s,changed,false,wind),groupTime:finishTime(s,changed,true,wind)};
+  });
+}
+
+function rankCSV(rows,scenario){
+  const headings=["collection","bike","attempt","wind","name","strava_id","km","grade_percent","surface","kom_seconds",
+    "pr_seconds","athletes","km_from_north_loop","target_kmh","solo_w","group_w","available_w","reserve_percent"];
+  const quote=value=>{
+    let v=String(value??"");
+    if(typeof value==="string"&&/^[\s\x00-\x1f]*[=+@\-]/.test(v))v="'"+v;
+    return '"'+v.replaceAll('"','""')+'"';
+  };
+  return [headings,...rows.map(s=>[scenario.collection,scenario.bike,scenario.attempt,scenario.wind,s.name,s.id,
+    s.km,s.grade,s.surface,s.kom,s.pr,s.athletes,+s.dist.toFixed(2),s.speed?+(s.speed*3.6).toFixed(2):null,
+    ...[s.solo,s.assisted,s.available,s.reserve].map(v=>v==null?null:+v.toFixed(2))])]
+    .map(line=>line.map(quote).join(",")).join("\r\n")+"\r\n";
+}
+if(typeof module!=="undefined")module.exports={finishTime,sensitivity,rankCSV};

@@ -133,3 +133,9 @@ Replace the example ID. Rows flagged private, hazardous or non-Ride are skipped.
 ### Compare forecast start times
 
 After fetching a forecast, open **Compare forecast start times**. Enter the first and last local start hour (inclusive, 0–23). Optionally filter by gusts, temperature and preceding 24-hour precipitation. The comparison ranks each visible effort at its best eligible future whole-hour start, checking limits for every hour of the attempt. Missing readings for enabled limits and incomplete windows are excluded. Each time slot uses the forecast at the single selected location. The comparison splits long efforts across successive winds, distributing target time by trace length at uniform ground speed. The main shortlist remains a single-hour scenario for comparison. Start windows are independent of each other and do not imply a feasible combined itinerary.
+
+## Compare a target and export results
+
+Select **Compare** on a ranked row for solo and group power at the target speed and an approximate finish time in the current single-wind scenario. The calculator checks duration brackets and uses a whole-second search against the power curve. It assumes one steady effort, a plausible smooth power curve and positive pedaling power. A steep descent, extreme tailwind or an irregular curve can produce no estimate or a misleading time. Gravel sensitivity uses 75%, 100% and 150% of the current bike's rolling coefficient. The scenarios illustrate uncertainty, not measured or forecast surface conditions.
+
+**Ranking CSV** saves the displayed rows in rank order with the active bike and wind scenario. Fictional data is labeled. Use **Export segments** for the JSON trace backup instead. The CSV is a report, not a restorable backup.

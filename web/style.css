@@ -58,3 +58,6 @@ canvas{height:100%;width:100%;touch-action:none;cursor:crosshair}
 .windowRow{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:white;padding:12px;border-bottom:1px solid #dce1da}
 #conditions input{max-width:135px}
 #windBadge{font-weight:400}
+#analysis{width:min(800px,96%)}
+#analysis td,#analysis th{padding:12px 8px}
+#analysisRows tr:nth-child(2){background:#ecf6db}
