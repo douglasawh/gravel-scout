@@ -1,0 +1,55 @@
+"use strict";
+const durations = [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600];
+const defaults = {
+  mass:75, draft:22, custom:false,
+  watts:[1050,900,720,590,480,370,340,310,285,250,220,195,175],
+  bikes:[{name:"Otso Warakin Ti",kg:11,cda:0.36,crr:0.009}], active:0
+};
+
+function capacity(t, watts) {
+  const i = durations.findIndex(d=>d>=t);
+  if (i<0 || t<1) return null;
+  if (!i) return watts[0];
+  const f = Math.log(t/durations[i-1])/Math.log(durations[i]/durations[i-1]);
+  return watts[i-1]*(1-f)+watts[i]*f;
+}
+
+// Local east/north offsets in km for a north-up plot centered on Minneapolis.
+function offset(lat, lon) {
+  const rad = Math.PI/180, a = 44.986*rad, b = lat*rad, dl = (lon+93.276)*rad;
+  const y = Math.sin(dl)*Math.cos(b);
+  const x = Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(dl);
+  const bearing = Math.atan2(y,x);
+  const dist = 6371*Math.atan2(Math.hypot(x,y),Math.sin(a)*Math.sin(b)+Math.cos(a)*Math.cos(b)*Math.cos(dl));
+  return {dist,east:dist*Math.sin(bearing),north:dist*Math.cos(bearing)};
+}
+
+function estimate(s, profile, group) {
+  const base = {...s,...offset(s.lat,s.lon),reserve:null};
+  if (!s.kom || s.surface==="Unknown") return base;
+  const t = s.kom-1, available = capacity(t,profile.watts);
+  if (!available) return base;
+  const bike = profile.bikes[profile.active], speed = s.km*1000/t;
+  const rolling = s.surface==="Road" ? 0.005 : bike.crr;
+  const ground = (profile.mass+bike.kg)*9.81*(rolling+s.grade/100);
+  const air = 0.5*1.225*bike.cda*speed**2;
+  const power = draft => Math.max(0,(ground+air*(1-draft/100))*speed/0.97);
+  const solo = power(0), assisted = power(profile.draft);
+  const required = group ? assisted : solo;
+  return {...base,solo,assisted,available,speed,
+    reserve:required>0 ? 100*(1-required/available) : null};
+}
+
+function validate(s) {
+  const range = (v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
+  if (!s || typeof s.name!=="string" || !s.name.trim() || s.name.length>180 ||
+      !range(s.km,0.001,1000) || !range(s.lat,-90,90) || !range(s.lon,-180,180) ||
+      !range(s.grade,-40,40) || !["Gravel","Road","Unknown"].includes(s.surface) ||
+      !(s.kom===null || (Number.isInteger(s.kom)&&range(s.kom,2,86400))) ||
+      (s.id!=null && !/^[1-9]\d{0,15}$/.test(String(s.id)))) {
+    throw Error("Check segment fields, coordinates and KOM seconds.");
+  }
+  const {name,km,lat,lon,grade,surface,kom,id}=s;
+  return {name,km,lat,lon,grade,surface,kom,id:id?String(id):null};
+}
+if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults};

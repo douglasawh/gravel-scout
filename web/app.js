@@ -1,0 +1,151 @@
+"use strict";
+const $ = id=>document.getElementById(id);
+const dialog = document.querySelector("dialog"), form = document.querySelector("form");
+const data = JSON.parse(localStorage.getItem("gravel-v1")||"null") || {profile:defaults,segments:[]};
+const p = data.profile;
+const demo = [
+  ["Orchard straight",1.8,0.1,178,45.11,-93.7],
+  ["Quarry rollers",8.6,0.5,930,44.71,-93.53],
+  ["Prairie dash",0.19,0,14,45.29,-93.33],
+  ["Old mill grade",2.8,3.1,362,44.8,-92.84],
+  ["Lake country loop",78,0,8970,45.23,-93.87],
+  ["Ridge crossing",22,0.2,2310,44.59,-93.75],
+  ["Paved connector",5,0,400,45.09,-93.58,"Road"]
+].map(([name,km,grade,kom,lat,lon,surface="Gravel"])=>({name,km,grade,kom,lat,lon,surface}));
+const escapeText = v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const clock = t=>t ? [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(v=>String(v).padStart(2,"0")).join(":").replace(/^00:/,"") : "—";
+const watts = v=>v==null?"—":Math.round(v)+" W";
+const isDemo = ()=>$("collection").value==="demo";
+function persist(){
+  try { localStorage.setItem("gravel-v1",JSON.stringify(data)); }
+  catch { alert("Storage unavailable or full. Export before leaving."); }
+  draw();
+}
+function draw(){
+  $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
+  const group = $("mode").value==="Group", radius = +$("radius").value||80;
+  const surface = $("surface").value, duration = $("duration").selectedIndex;
+  const rows = (isDemo()?demo:data.segments)
+    .map((s,i)=>estimate({...s,i},p,group))
+    .filter(s=>s.dist<=radius && (surface==="All"||surface===s.surface)
+      && (!duration || (s.kom && duration===(s.kom<60?1:s.kom<1200?2:s.kom<3600?3:4))))
+    .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity));
+  $("save").disabled=isDemo() || !data.segments.length;
+  const top = rows.find(s=>s.reserve!=null);
+  $("lead").textContent=(isDemo()?"Fictional demo":"My segments")+"  /  "+(p.custom?"Edited power curve":"Example power curve");
+  $("winner").textContent=top?.name || (rows.length?"Review segment details":"No matching segments");
+  $("detail").textContent=top ? "Beat "+clock(top.kom)+" with "+clock(top.kom-1)+" at "+(top.speed*3.6).toFixed(1)+" km/h" : "Add a segment or adjust the filters.";
+  $("summary").textContent=top ? $("mode").value+" · "+watts(group?top.assisted:top.solo)+" required · "+watts(top.available)+" available" : "Set the KOM and surface to rank a segment.";
+  $("count").textContent=rows.length+" starts within "+radius+" km of North Loop";
+  $("note").textContent=(isDemo()?"All demo locations and records are invented. ":"")+
+    "Unranked entries need a surface and KOM, a target within 1 s–6 h and positive modeled power. Check the route before attempting.";
+  $("radar").innerHTML='<g stroke="#79a89a" fill="none" opacity=".6"><circle r="99"/><circle r="66"/><circle r="33"/><path d="M-99 0H99M0 -99V99"/></g><text x="-5" y="-104" fill="white" font-size="12">N</text><circle r="4" fill="white"/>'+
+    rows.map(s=>'<circle cx="'+99*s.east/radius+'" cy="'+(-99*s.north/radius)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
+  document.querySelector("tbody").innerHTML=rows.map(s=>{
+    const label=escapeText(s.name);
+    const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
+    const reserve=s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
+    const action=isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>';
+    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'%</span></td>'+
+      [s.km+" km",clock(s.kom),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
+  }).join("");
+}
+for (const el of document.querySelectorAll(".filters select,.filters input")) el.onchange=()=>{
+  p.active=+$("bike").value;
+  persist();
+};
+function field(key,label,value,min,max,optional=false){
+  const type=min==null?'type="text" maxlength="180"':'type="number" step="any" min="'+min+'" max="'+max+'"';
+  return '<label>'+label+'<input name="'+key+'" '+type+' value="'+escapeText(value??"")+'" '+(optional?"":"required")+'></label>';
+}
+function edit(title,html,submit){
+  $("title").textContent=title;
+  $("fields").innerHTML=html;
+  form.onsubmit=e=>{
+    e.preventDefault();
+    try { submit(Object.fromEntries(new FormData(form))); dialog.close(); persist(); }
+    catch(err){ alert(err.message); }
+  };
+  dialog.showModal();
+}
+$("cancel").onclick=()=>dialog.close();
+function showReal(){
+  $("collection").value="real";
+  $("surface").value="All";
+  $("duration").selectedIndex=0;
+  $("radius").value=Math.ceil(Math.max(+$("radius").value,...data.segments.map(s=>offset(s.lat,s.lon).dist)));
+}
+function segment(i){
+  const s=data.segments[i]||{surface:"Gravel",grade:0};
+  edit(i==null?"Add segment":"Edit segment",field("name","Name",s.name)+
+    '<div class="grid">'+field("km","Length · km",s.km,.001,1000)+field("grade","Average grade · %",s.grade,-40,40)+
+    field("lat","Start latitude",s.lat,-90,90)+field("lon","Start longitude",s.lon,-180,180)+
+    field("kom","KOM · seconds (optional)",s.kom,2,86400,true)+
+    '<label>Surface<select name="surface">'+["Gravel","Road","Unknown"].map(v=>'<option '+(v===s.surface?"selected":"")+'>'+v+'</option>').join("")+'</select></label></div>'+
+    field("id","Strava segment ID (optional)",s.id,null,null,true)+
+    (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
+      const item=validate({...v,id:v.id||null,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom:+v.kom||null});
+      if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
+      data.segments[i??data.segments.length]=item;
+      showReal();
+    });
+  if(i!=null) $("remove").onclick=()=>{
+    if(confirm("Remove this segment?")){data.segments.splice(i,1);dialog.close();persist();}
+  };
+}
+$("add").onclick=()=>segment();
+document.querySelector("tbody").onclick=e=>{if(e.target.dataset.edit!=null) segment(+e.target.dataset.edit);};
+$("profile").onclick=()=>{
+  const b=p.bikes[p.active];
+  edit("Rider & bikes",'<p>Use measured values where available. Defaults are illustrative.</p>'+
+    field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike</label><div class="grid">'+
+    field("kg","Bike + cargo · kg",b.kg,1,100)+field("mass","Rider + kit · kg",p.mass,20,300)+
+    field("cda","Rider + bike CdA · m²",b.cda,.1,1.5)+field("crr","Gravel rolling coefficient",b.crr,.001,.1)+
+    field("draft","Group drag reduction · %",p.draft,0,60)+'</div><b>Best average power · W</b><div class="grid">'+
+    durations.map((t,i)=>field("w"+i,t<60?t+" sec":t/60+" min",p.watts[i],1,3500)).join("")+"</div>",v=>{
+      const curve=durations.map((_,i)=>+v["w"+i]);
+      if(curve.some((w,i)=>i&&w>curve[i-1])) throw Error("Power should stay level or decrease with duration.");
+      if(v.newBike) p.active=p.bikes.length;
+      p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr};
+      p.mass=+v.mass;p.draft=+v.draft;
+      p.custom=p.custom||curve.some((w,i)=>w!==p.watts[i]);
+      p.watts=curve;
+    });
+};
+$("upload").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  try {
+    const file=e.target.files[0];
+    if(!file) return;
+    if(file.size>2000000) throw Error("Choose a JSON file under 2 MB.");
+    const items=JSON.parse(await file.text());
+    if(items?.wattsBySecond){
+      $("profile").click();
+      let count=0;
+      durations.forEach((t,i)=>{
+        const w=items.wattsBySecond[t];
+        if(Number.isFinite(w) && w>0 && w<=3500){
+          form.elements["w"+i].value=w;
+          count++;
+        }
+      });
+      $("fields").querySelector("p").textContent="Loaded "+count+" of "+durations.length+" power values. Missing durations retain previous estimates. Check every value before saving.";
+      return;
+    }
+    if(!Array.isArray(items)||!items.length) throw Error("Expected a nonempty segment array.");
+    const key=s=>s.id||JSON.stringify(s);
+    const known=new Map(data.segments.map(s=>[key(s),s]));
+    for(const s of items.map(validate)) if(!known.has(key(s))) known.set(key(s),s);
+    data.segments=[...known.values()];
+    showReal();persist();
+  } catch(err){alert(err.message);}
+  e.target.value="";
+};
+$("save").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(isDemo()?demo:data.segments,null,2)],{type:"application/json"}));
+  a.download=isDemo()?"fictional-demo.json":"segments.json";
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+if(data.segments.length) showReal();
+draw();

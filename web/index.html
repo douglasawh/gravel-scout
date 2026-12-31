@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravel Scout • Segment planner</title>
+<link rel="stylesheet" href="style.css">
+<header><div><b><svg width="40" height="25" viewBox="0 0 40 25" aria-hidden="true"><path fill="#c4f16a" d="M0 24 16 1l6 9 5-7 13 21H28L16 9 6 24z"/></svg> Gravel Scout</b><span>MINNEAPOLIS &nbsp; / &nbsp; MN</span></div></header>
+<main>
+<nav><h1>Segment shortlist</h1><div><button id="profile">Rider & bikes</button> <button id="add" class="primary">＋ Add segment</button></div></nav>
+<section class="hero">
+<div><small id="lead"></small><h2 id="winner"></h2><div id="detail"></div><p id="summary"></p></div>
+<svg id="radar" viewBox="-118 -118 236 236" role="img" aria-label="Relative start locations around North Loop, north up"></svg>
+</section>
+<nav class="filters">
+<label>Collection<select id="collection"><option value="demo">Demo · fictional</option><option value="real">My segments</option></select></label>
+<label>Bike<select id="bike"></select></label>
+<label>Attempt<select id="mode"><option>Group</option><option>Solo</option></select></label>
+<label>Surface<select id="surface"><option>Gravel</option><option>Road</option><option>Unknown</option><option>All</option></select></label>
+<label>Duration<select id="duration"><option>All</option><option>Under 1 min</option><option>1–20 min</option><option>20–60 min</option><option>1 hour +</option></select></label>
+<label>Radius · km<input type="number" id="radius" min="1" max="20016" value="80"></label>
+</nav>
+<nav><strong id="count"></strong><div><button id="upload">Import JSON</button> <button id="save">Export segments</button></div></nav>
+<input hidden type="file" id="file" accept=".json">
+<div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th>KOM</th><th>Target pace</th><th>Solo</th><th>Group</th><th>Available</th><th>Reserve ↓</th><th></th></tr></thead><tbody></tbody></table></div>
+<p id="note"></p>
+<details><summary>How are segments ranked?</summary>
+<p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. A group reduces aerodynamic drag only. Set the effective reduction under Rider & bikes.</p>
+<p>Start distances are straight-line from North Loop. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and still air. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
+<details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and KOM. Use Rider & bikes to replace the example power curve.</p></details>
+<footer>Gravel Scout &nbsp; / &nbsp; Local browser storage · Export your segments before clearing site data.</footer>
+</main>
+<dialog><form><h2 id="title"></h2><div id="fields"></div><nav><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></nav></form></dialog>
+<script src="model.js"></script><script src="app.js"></script>
+</html>

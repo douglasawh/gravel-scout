@@ -1,0 +1,82 @@
+# Gravel Scout
+
+Compare solo and group-assisted Strava KOM targets, from a flying sprint to six hours. Start with a North Loop, Minneapolis search and a configurable titanium Otso Warakin. No previous attempt, server account or API key is needed to use the planner.
+
+**The included examples are fictional.** The power curve, mass, aerodynamic drag, rolling resistance and draft settings are placeholders. Replace them before evaluating real segments.
+
+## Run locally
+
+Open `web/index.html` directly, or use a consistent local origin for browser storage.
+
+```sh
+git clone https://github.com/douglasawh/gravel-scout.git
+cd gravel-scout
+python3 -m http.server 8080 --bind 127.0.0.1 --directory web
+```
+
+Open [localhost:8080](http://127.0.0.1:8080). For Podman, use these commands instead of the Python server.
+
+```sh
+podman build -t localhost/gravel-scout .
+podman run --rm -p 127.0.0.1:8080:8080 localhost/gravel-scout
+```
+
+Only serve the web directory. Keep ride files and tokens outside it. The UI uses browser local storage, no telemetry, no remote map tiles and no server-side database. Switching browsers or origins gives you separate data. Export segments periodically. Rider and bike settings stay in your browser and are excluded from segment exports. The development server is intended for local use.
+
+## First shortlist
+
+1. Open **Rider & bikes**. Enter rider mass including kit, bike mass including bottles and gear, and best average watts by duration. Save a separate bike to compare setups. CdA is the combined drag area in square meters. Crr is a dimensionless rolling resistance coefficient.
+2. Find a candidate with [Strava Explore](https://www.strava.com/segments/explore). Check surface, direction, distance, average grade, coordinates at the start and the current men's record. Use **Add segment** and enter the KOM in seconds. Leave unknown records blank.
+3. Switch between Solo and Group. The green dot is the highest-ranked start on a north-up distance plot. Radius is straight-line distance from the approximate center of North Loop, not riding distance. Adding or importing expands the radius as needed and shows all surfaces for review.
+4. Narrow to gravel and compare short and long efforts separately. Review access, traffic, sightlines, speed limits and trail rules in person. Skip unsuitable segments.
+
+### Optional Strava discovery
+
+Use an authorized, current access token from your own [Strava developer application](https://developers.strava.com/docs/authentication/). Keep it out of the browser app, source control and chat. This Bash example prompts without echoing.
+
+```bash
+read -rs -p 'Strava access token: ' STRAVA_ACCESS_TOKEN
+STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --km 40 > candidates.json
+unset STRAVA_ACCESS_TOKEN
+```
+
+The standard-library CLI makes one [Explore request](https://developers.strava.com/docs/reference/#api-Segments-exploreSegments) for a box extending roughly 40 km each way. Override the center with `--lat` and `--lon`. The API returns at most ten matches and may favor popular paved roads. It does not provide a complete gravel inventory. No scraping, leaderboard sync or token refresh is included.
+
+Choose **Import JSON**. Imported candidates start as Unknown. Follow each segment link, then edit to verify the surface and KOM. Existing IDs are preserved when reimporting. An alternative is to supply your own JSON array following this fictional example.
+
+```json
+[{"name":"Example","lat":45.12,"lon":-93.52,"km":3.25,"grade":0.4,"surface":"Gravel","kom":310}]
+```
+
+Surface accepts Gravel, Road or Unknown. Optional id is a numeric Strava segment ID as a string. Use null for an unknown kom. Imports under 2 MB are supported.
+
+### Optional Garmin or TrainingPeaks power data
+
+Unzip trusted exports locally. Select only cycling FIT or FIT.GZ files from a representative period. Exclude running power and suspect meter data. With Python 3.10+ run
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install fitdecode
+.venv/bin/python power.py /path/to/cycling-files > curve.json
+```
+
+Import the resulting JSON and review before saving. Only peak watts by duration leave the script. It counts zero watts, breaks windows on gaps or missing power and never joins rides. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
+
+## Model and limits
+
+For a KOM of T seconds, the target time is T minus one second. At that duration the app interpolates watts linearly against log duration. It estimates power at constant speed v in meters per second, with grade as a fraction and d as the effective drag reduction over the full effort.
+
+```
+P = max(0, v × [mass × 9.81 × (grade + Crr) + 0.5 × 1.225 × CdA × v² × (1 − d)] / 0.97)
+reserve = 100 × (1 − P / available watts)
+```
+
+Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. Group mode defaults to 22% less aerodynamic drag, which you can lower to account for taking pulls. Road Crr is fixed at 0.005. Unknown surfaces, missing records, nonpositive required power and targets outside 1 second to 6 hours are unranked.
+
+The model assumes still air, a rolling start and constant average grade. It omits acceleration, entry speed, corners, elevation changes, weather, fatigue and gravel variability. Expect especially large errors for short sprints and rolling courses. Test sensitivity to Crr and draft before drawing conclusions.
+
+## Development
+
+Run `node test.js` and `python3 -m unittest`. For the optional browser test, install Playwright in a virtual environment, run `python -m playwright install chromium` and then `python smoke.py`. The test uses synthetic data only.
+
+Licensed under AGPL-3.0-only. Contributions should keep credentials and athlete data local.
