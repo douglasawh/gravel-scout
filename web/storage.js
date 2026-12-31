@@ -45,6 +45,16 @@ function checkedBackup(input){
     if(!valid(p.height,80,250))throw Error("Invalid height.");
     profile.height=p.height;
   }
+  if(p.cp!=null){
+    const c=p.cp;
+    if(!c||!valid(c.mftp,50,1000)||!valid(c.frcKj,1,100)||
+       (c.pmax!=null&&!valid(c.pmax,100,3500))||
+       (c.tteSeconds!=null&&(!Number.isInteger(c.tteSeconds)||!valid(c.tteSeconds,60,14400))))
+      throw Error("Invalid mFTP / FRC model settings.");
+    profile.cp={mftp:c.mftp,frcKj:c.frcKj};
+    if(c.pmax!=null)profile.cp.pmax=c.pmax;
+    if(c.tteSeconds!=null)profile.cp.tteSeconds=c.tteSeconds;
+  }
   const result={profile,segments};
   if(input.records!=null)result.records=validateRecords(input.records);
   if(input.places!=null){

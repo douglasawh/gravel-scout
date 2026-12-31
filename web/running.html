@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravel Scout · Running</title>
+<link rel="stylesheet" href="style.css">
+<header><div><b>Gravel Scout</b><span>Running</span></div></header>
+<main>
+<nav><h1>Running targets</h1><a href="index.html">← Cycling shortlist</a></nav>
+<section class="hero"><div><small id="runLabel"></small><h2 id="runTitle"></h2><p id="runSummary"></p></div></section>
+<nav class="controls">
+<label>Starting point<select id="runBase"></select></label>
+<label>Radius · km<input type="number" min="0.1" max="20016" step="any" id="runRadius" value="15" required></label>
+<label>Display pace<select id="unit"><option value="km">min/km</option><option value="mi">min/mi</option></select></label>
+<label>Reference · m:ss/km<input id="reference" value="5:00" maxlength="5" required></label>
+<label class="inline"><input type="checkbox" id="samples" checked> Show example routes</label>
+</nav>
+<p>Choose a public area in Japan or a starting point saved in Cycling. Examples are approximate and have no verified course records. Check access and route details locally.</p>
+<details id="editor"><summary>Add or edit a running target</summary>
+<form id="runForm">
+<div class="grid">
+<label>Name<input name="title" required maxlength="180"></label>
+<label>Distance · km<input type="number" name="km" min=".001" max="1000" step="any" required></label>
+<label>Latitude<input type="number" name="lat" min="-90" max="90" step="any" required></label>
+<label>Longitude<input type="number" name="lon" min="-180" max="180" step="any" required></label>
+<label>Average grade · %<input type="number" name="grade" value="0" min="-40" max="40" step="any" required></label>
+<label>Course record · seconds, m:ss or h:mm:ss<input name="record" maxlength="12"></label>
+</div>
+<button class="primary">Save run</button> <button type="button" id="cancelRun">Cancel</button>
+</form></details>
+<nav><strong id="runCount"></strong><div><button id="saveRuns">Export runs</button> <button id="loadRuns">Restore runs</button><input hidden type="file" accept=".json" id="runFile"></div></nav>
+<div class="scroll"><table><thead><tr><th>Start</th><th>Length</th><th>Grade</th><th>Record</th><th>Target pace</th><th>Flat equivalent</th><th>Reserve</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
+<p>Set a reference pace you can sustain for the distance. Positive reserve means the flat-equivalent target is slower than your reference. The model uses average grade and skips grades beyond ±8%. It ignores surface, wind, stops and duration-specific fatigue. Compare similar distances.</p>
+<p>Runs use separate local storage. Export them before clearing your browser. Map links open OpenStreetMap and share the selected coordinates.</p>
+</main>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script>
+<script src="trips.js"></script><script src="targets.js"></script><script src="storage.js"></script>
+<script src="running.js"></script><script src="run-ui.js"></script>
+</html>

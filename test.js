@@ -187,3 +187,77 @@ assert.deepEqual(checkedBackup({...backup,profile:{...defaults,bikes:[tireBike]}
 assert.equal(validate({...s,texture:"Smooth"}).texture,"Smooth");
 assert.equal(validate({...s,texture:"Smooth",surface:"Road"}).texture,undefined);
 console.log("Travel, private records and tire checks passed");
+
+const {cpPower,frcEstimate}=require("./web/model");
+const cp={mftp:250,frcKj:20,pmax:950,tteSeconds:2700};
+assert.equal(cpPower(5,cp).watts,950);
+assert.equal(cpPower(5,cp).beyondTTE,false);
+assert.ok(Math.abs(cpPower(120,cp).watts-(250+20000/120))<1e-6);
+assert.equal(cpPower(3600,cp).beyondTTE,true);
+assert.equal(frcEstimate(200,300,cp).usedKj,0);
+assert.equal(frcEstimate(200,300,cp).overMftp,false);
+assert.ok(Math.abs(frcEstimate(380,120,cp).usedKj-15.6)<1e-6);
+assert.ok(Math.abs(frcEstimate(380,120,cp).pct-100*15.6/20)<1e-6);
+assert.deepEqual(checkedBackup({profile:{...defaults,cp},segments:[]}).profile.cp,cp);
+assert.throws(()=>checkedBackup({profile:{...defaults,cp:{mftp:250,frcKj:-1}},segments:[]}));
+assert.throws(()=>checkedBackup({profile:{...defaults,cp:{mftp:250,frcKj:20,tteSeconds:10}},segments:[]}));
+console.log("CP / FRC model checks passed");
+
+const {parseExcludeTerms,isExcludedSegment}=require("./web/targets");
+const terms=parseExcludeTerms("summit ave, Minnehaha Pkwy, victory memorial, summit ave");
+assert.deepEqual(terms,["summit ave","minnehaha pkwy","victory memorial"]);
+assert.equal(isExcludedSegment({name:"Summit Ave Hill"},terms),true);
+assert.equal(isExcludedSegment({name:"Quiet Loop",notes:"connects to Minnehaha Pkwy"},terms),true);
+assert.equal(isExcludedSegment({name:"Northfield Gravel Straight"},terms),false);
+const mix=[
+  {name:"Summit Ave",athletes:800},
+  {name:"Busy Flat Road",athletes:120},
+  {name:"Quiet Country Road",athletes:18},
+  {name:"Unchecked Gravel Road"}
+];
+assert.deepEqual(
+  filterRows(mix,{query:"",status:"All",requirement:"All",sort:"Reserve",exclude:"summit ave",maxAthletes:25}).map(r=>r.name),
+  ["Quiet Country Road","Unchecked Gravel Road"]
+);
+console.log("Exclusion and competition cap checks passed");
+
+const {japanBases,japanSampleRuns,formatPace,gradeAdjustedPace,estimateRun}=require("./web/running");
+assert.equal(japanBases.length,4);
+for(const b of japanBases){
+  assert.ok(b.lat>34&&b.lat<36&&b.lon>135&&b.lon<140,"Expected Japan coordinates for "+b.name);
+}
+for(const r of japanSampleRuns){
+  const validated=validate(r);
+  assert.equal(validated.id,null);
+  assert.equal(validated.kom,null);
+  assert.equal(r.sample,true);
+  const nearest=Math.min(...japanBases.map(b=>offset(r.lat,r.lon,b).dist));
+  assert.ok(nearest<10,"Sample run "+r.name+" should be within 10 km of a Japan area (got "+nearest.toFixed(2)+" km)");
+}
+assert.equal(formatPace(300,"km"),"5:00 /km");
+assert.equal(formatPace(300,"mi"),"8:03 /mi");
+assert.equal(formatPace(0,"km"),"—");
+assert.ok(gradeAdjustedPace(300,2)<300);
+assert.ok(gradeAdjustedPace(300,-2)>300);
+assert.equal(gradeAdjustedPace(300,0),300);
+assert.equal(estimateRun(japanSampleRuns[0],japanBases[0],300).reserve,null);
+const easyRun=estimateRun({name:"Flat 5k",km:5,grade:0,lat:35.69,lon:139.69,kom:1651,surface:"Road"},japanBases[0],300);
+assert.ok(Math.abs(easyRun.paceSecPerKm-330)<1e-6);
+assert.ok(easyRun.reserve>9&&easyRun.reserve<9.2);
+const hardRun=estimateRun({name:"Fast 5k",km:5,grade:0,lat:35.69,lon:139.69,kom:1351,surface:"Road"},japanBases[0],300);
+assert.ok(hardRun.reserve<-11);
+const uphillRun=estimateRun({name:"Uphill 5k",km:5,grade:2,lat:35.69,lon:139.69,kom:1651,surface:"Road"},japanBases[0],300);
+assert.ok(uphillRun.reserve<easyRun.reserve);
+console.log("Running pace and Japan base checks passed");
+
+const {checkedRuns,parseReference}=require("./web/running");
+assert.equal(parseReference("5:00"),300);
+assert.equal(parseReference("5:60"),null);
+assert.equal(parseReference("0:00"),null);
+assert.equal(estimateRun({...s,grade:9},japanBases[0],300).reserve,null);
+assert.equal(estimateRun({...japanSampleRuns[0],kom:99},japanBases[0],300).reserve,null);
+assert.throws(()=>checkedRuns([{...s,lat:200}]));
+assert.equal(checkedRuns([s])[0].km,1);
+assert.equal(estimate(s,{...defaults,cp},false).available,solo.available);
+assert.equal(isExcludedSegment({name:"Other road",notes:"SUMMIT   AVE"},terms),true);
+console.log("Input validation and model isolation checks passed");

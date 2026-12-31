@@ -103,4 +103,17 @@ function validate(s) {
   if(s.path!=null || s.points) result.path=checkedTrace(s);
   return result;
 }
-if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource};
+// Illustrative threshold model: P(t) = min(Pmax, mFTP + FRC/t).
+// When t > TTE, reports beyondTTE so UI can flag fatigue beyond steady-state duration.
+function cpPower(t,cp){
+  if(!cp||!Number.isFinite(t)||t<1||!Number.isFinite(cp.mftp)||!Number.isFinite(cp.frcKj))return null;
+  const raw=cp.mftp+(cp.frcKj*1000)/t;
+  const watts=Number.isFinite(cp.pmax)?Math.min(cp.pmax,raw):raw;
+  return {watts,beyondTTE:Number.isFinite(cp.tteSeconds)&&cp.tteSeconds>0&&t>cp.tteSeconds};
+}
+function frcEstimate(requiredW,t,cp){
+  if(!cp||!Number.isFinite(requiredW)||!Number.isFinite(t)||t<1||!Number.isFinite(cp.mftp)||!Number.isFinite(cp.frcKj)||cp.frcKj<=0)return null;
+  const usedKj=Math.max(0,(requiredW-cp.mftp)*t/1000);
+  return {usedKj,pct:100*usedKj/cp.frcKj,overMftp:requiredW>cp.mftp};
+}
+if (typeof module!=="undefined") module.exports={capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};

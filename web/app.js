@@ -137,6 +137,7 @@ $("forgetRecords").onclick=()=>{
   delete data.records;showRecords();persist();
 };
 $("reviewRecords").onclick=()=>{
+  $("excludeTerms").value=$("maxRiders").value="";
   showReal();$("requirement").value="Possible record";$("state").value="All";
 
   $("terrainMode").selectedIndex=2;$("mode").value="Solo";$("corridor").value="radius";$("texture").selectedIndex=0;
@@ -164,7 +165,7 @@ function draw(){
   const current=activeProfile();
   $("strategyBadge").textContent="· "+$("position").value+" · CdA "+current.bikes[p.active].cda+
     " · pair ≥ "+current.pair.minMinutes+" min";
-  const options={query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
+  const options={exclude:$("excludeTerms").value,maxAthletes:$("maxRiders").valueAsNumber,query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
   const line=tripLine(),width=+$("widthKm").value,texture=$("texture").selectedIndex;
   const findRecord=recordIndex(data.records||[]);
   const reviewing=!line&&options.requirement==="Possible record";
@@ -226,7 +227,15 @@ $("resetStrategy").onclick=()=>{
   draw();
 };
 $("terrain").onchange=()=>{
-  for(const el of $("terrain").querySelectorAll("input"))if(!el.value||!el.checkValidity())el.value=el.defaultValue;
+  for(const el of $("terrain").querySelectorAll("input"))if(el.type==="number"&&(!el.value||!el.checkValidity()))el.value=el.defaultValue;
+  draw();
+};
+$("excludeTerms").oninput=draw;
+$("maxRiders").oninput=draw;
+$("skipParkways").onclick=()=>{
+  const input=$("excludeTerms");
+  const preset="summit ave, minnehaha pkwy, minnehaha parkway, victory memorial";
+  input.value=parseExcludeTerms(input.value+","+preset).join(", ");
   draw();
 };
 $("matchRecords").onclick=()=>{
@@ -331,7 +340,13 @@ function editRider(draft){
     field("front","Front PSI (optional)",tires.front,.1,250,true)+field("rear","Rear PSI (optional)",tires.rear,.1,250,true)+
     '<label><input style="width:auto;display:inline" name="tubeless" type="checkbox" '+(tires.tubeless?"checked":"")+'> Tubeless</label>'+
     '<p>Setup notes only. Set CdA and rolling resistance separately.</p>'+
-    field("draft","Drag reduction while following · %",p.draft,0,60)+'</div><b>Best average power · W</b><p>Mark efforts with recovery stops as Interrupted. Auto keeps the source for unchanged watts and labels edits Manual.</p><div class="grid">'+
+    field("draft","Drag reduction while following · %",p.draft,0,60)+
+    '</div><b>Optional threshold estimate</b><p>Reference only. Enter mFTP and FRC together. This does not replace your curve.</p><div class="grid">'+
+    field("mftp","mFTP · W (optional)",draft.cp?.mftp,50,1000,true)+
+    field("frcKj","FRC · kJ (optional)",draft.cp?.frcKj,1,100,true)+
+    field("pmax","Pmax · W (optional)",draft.cp?.pmax,100,3500,true)+
+    field("tteSeconds","TTE · seconds (optional)",draft.cp?.tteSeconds,60,14400,true).replace('step="any"','step="1"')+
+    '</div><b>Best average power · W</b><p>Mark efforts with recovery stops as Interrupted. Auto keeps the source for unchanged watts and labels edits Manual.</p><div class="grid">'+
     times.map((t,i)=>'<div>'+field("w"+i,t<60?t+" sec":clock(t),draft.watts[i],1,3500)+
       '<select aria-label="Power source at '+t+' seconds" name="source'+i+'"><option value="">'+
       (draft.sources?.[i]||(draft.custom?"Unverified":"Example"))+' · auto</option>'+
@@ -340,6 +355,12 @@ function editRider(draft){
       if(curve.some((w,i)=>i&&w>curve[i-1])) throw Error("Power should stay level or decrease with duration.");
       if(!v.name.trim()) throw Error("Enter a bike name.");
       const setup=checkedTires({model:v.tire.trim(),width:+v.width,tubeless:!!v.tubeless,front:+v.front||null,rear:+v.rear||null});
+      const cp={};
+      for(const key of ["mftp","frcKj","pmax","tteSeconds"])if(v[key]!=="")cp[key]=Number(v[key]);
+      if(Object.keys(cp).length){
+        if(!cp.mftp||!cp.frcKj)throw Error("Enter both mFTP and FRC or clear all threshold fields.");
+        p.cp=checkedBackup({segments:[],profile:{...p,cp}}).profile.cp;
+      }else delete p.cp;
       if(v.height)p.height=+v.height;else delete p.height;
       if(v.newBike) p.active=p.bikes.length;
       p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr,hoods:+v.hoods,drops:+v.drops,tires:setup};
@@ -449,7 +470,7 @@ $("restoreFile").onchange=async e=>{
     const restored=checkedBackup(input);
     const ok=confirm("Replace your current bikes, rider settings and segments with "+restored.profile.bikes.length+" bikes and "+restored.segments.length+" segments? Save a backup first if needed.");
     if(!ok)return;
-    delete p.height;delete p.sources;delete p.seconds;delete p.curveName;
+    delete p.cp;delete p.height;delete p.sources;delete p.seconds;delete p.curveName;
     Object.assign(p,restored.profile);
     data.places=restored.places;data.base=restored.base;$("corridor").value="radius";
     refreshBase();document.dispatchEvent(new Event("basechange"));

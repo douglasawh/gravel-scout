@@ -17,8 +17,12 @@ function parseId(text){
 }
 function filterRows(rows,options){
   const query=options.query.trim().toLowerCase();
+  const excludeTerms=parseExcludeTerms(options.exclude);
+  const maxAthletes=Number.isFinite(options.maxAthletes)&&options.maxAthletes>=0?options.maxAthletes:null;
   const filtered=rows.filter(s=>{
     if(query&&![s.name,s.id,s.notes].some(v=>v&&String(v).toLowerCase().includes(query)))return false;
+    if(excludeTerms.length&&isExcludedSegment(s,excludeTerms))return false;
+    if(maxAthletes!=null&&s.athletes!=null&&s.athletes>maxAthletes)return false;
     if(options.status==="Active"&&["Held","Skip"].includes(s.status))return false;
     if(!["All","Active"].includes(options.status)&&options.status!==(s.status||"Scouting"))return false;
     if(options.requirement==="Possible record")return !!s.record;
@@ -54,4 +58,13 @@ function segmentIds(text){
   for(const line of text.split(/\r?\n/))if(/^[1-9]\d{0,15}$/.test(line.trim()))ids.add(line.trim());
   return [...ids];
 }
-if(typeof module!=="undefined")Object.assign(module.exports,{terrainTag,segmentIds});
+function parseExcludeTerms(text){
+  if(typeof text!=="string"||!text.trim())return [];
+  return [...new Set(text.split(/[,\n]+/).map(t=>t.trim().toLowerCase().replace(/\s+/g," ")).filter(Boolean))];
+}
+function isExcludedSegment(s,terms){
+  if(!terms.length)return false;
+  const hay=[s.name,s.notes].filter(Boolean).join(" ").toLowerCase().replace(/\s+/g," ");
+  return terms.some(term=>hay.includes(term));
+}
+if(typeof module!=="undefined")Object.assign(module.exports,{terrainTag,segmentIds,parseExcludeTerms,isExcludedSegment});

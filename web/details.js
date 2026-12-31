@@ -20,6 +20,15 @@
     $("planInfo").textContent=split+$("position").value+" · CdA "+s.cda+" m². Solo at "+
       range.join(" / ")+" kg bike + cargo: "+demands.join(" / ")+".";
     if(s.source.includes("Interrupted"))$("planInfo").textContent+=" Interrupted effort in curve. Recovery breaks may affect this estimate.";
+    if(current.cp){
+      const targetW=$("mode").value==="Group"&&s.assisted!=null?s.assisted:s.solo;
+      const model=cpPower(s.kom-1,current.cp);
+      const burn=frcEstimate(targetW,s.kom-1,current.cp);
+      if(model&&burn){
+        $("planInfo").textContent+=" Threshold estimate "+watts(model.watts)+(model.beyondTTE?" (beyond TTE)":"")+
+          " · Steady work above mFTP vs FRC "+burn.usedKj.toFixed(1)+" / "+current.cp.frcKj.toFixed(1)+" kJ ("+Math.round(burn.pct)+"%)."+($("mode").value==="Group"?" Average demand can mask harder pulls.":"");
+      }
+    }
     const improvement=s.pr?Math.max(0,s.pr-s.kom+1):null;
     $("analysisPR").textContent=improvement==null?"No personal effort required.":improvement+" seconds to gain from your PR.";
     if(s.checked)$("analysisPR").textContent+=" Record checked "+s.checked+".";

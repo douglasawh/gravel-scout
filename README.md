@@ -268,3 +268,17 @@ Under **Rider & bikes**, enter tire model, measured width, tubeless setup, front
 Use **My records → Import private JSON**. A starter file has `format` set to `scout-kit-1`, a validated backup `profile`, and a `records` array. Each record contains `name`, `km`, `seconds`, `elev` (displayed meters) and `date` (YYYY-MM-DD). The first prompt merges records by name and distance. The second independently offers the rider profile and bike. Existing segments stay intact. Back up first if you already customized your power curve.
 
 **Review possible matches** searches your saved segments across all locations. Matching requires a unique record with the same name ignoring case and extra spaces, within 10 meters of the listed distance. Check the original segment before marking Held. Matching cannot identify a current leaderboard, recover missing coordinates or infer grade from the displayed elevation. Use the ID-based list tool for confirmed links. Keep the private kit and backups outside the public web directory.
+
+## Competition and threshold comparisons
+
+Under **Terrain & competition**, enter a rider cap to hide known fields above the limit. Unknown counts remain visible without qualifying for a small-field exception. Comma-separated exclusions match substrings in names and notes without regard to case. **Add Twin Cities exclusions** appends local examples. Clear the fields to remove these session filters.
+
+Under **Rider & bikes**, optionally enter mFTP in watts and FRC in kJ together. Pmax in watts and time to exhaustion (TTE) in seconds are optional. **Compare** displays a rough threshold estimate of mFTP + 1000 × FRC / target seconds, capped by Pmax if provided. Work above mFTP assumes a constant demand. It misses surges, recovery and alternating pulls. Beyond TTE, interpret the estimate with particular caution. This approximation does not reproduce a proprietary power model. Ranking and finish times continue to use your power curve. Private cycling backups include these fields.
+
+## Running targets
+
+Open **Running** on the cycling page. The running page reads saved locations from the same browser origin and offers general Tokyo, Osaka and Kyoto starting areas. The seven examples are illustrative, with unverified distances, grades and coordinates. They have no live records or IDs. **Use example** opens an editable copy. Verify the route and enter a current record before relying on the comparison. You can add other runs manually anywhere. Map links send start coordinates to OpenStreetMap when opened.
+
+Enter a reference pace in minutes and seconds per kilometer. The display toggle converts results to minutes per mile. To beat a record by one second, target seconds per km equal (record seconds − 1) / km. The flat equivalent divides target pace by 1 + 0.033 × uphill grade in percentage points or 1 + 0.015 × signed downhill grade. These are illustrative assumptions. Steeper than ±8% or missing a record leaves a run unranked. Reserve is 100 × (1 − reference pace / equivalent pace). A positive result suggests a feasible target if your reference is sustainable for that distance.
+
+**Export runs** and **Restore runs** use a separate private JSON file. Cycling exports, record matching, weather and Strava discovery remain cycling-only. Switching sports does not convert or overwrite cycling targets. Use the same local server address for both pages so browser storage is shared.
