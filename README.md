@@ -163,6 +163,7 @@ Run the core checks from the repository root.
 ```sh
 node test.js
 node test_assess.js
+node --test web/pace/*.test.js
 python3 -m unittest -v
 ```
 
@@ -483,7 +484,17 @@ Open `ride.html` (or choose **Ride Mode ↗** from the planner header) for a sin
 - **Prepare for offline use:** Under **Prepare for offline use**, load a local `.gpx` file and optional `scout-pacing-1` JSON (verified locally via SHA-256 track fingerprint). Tap **Save on device** to store only the selected route and validated pacing settings in an isolated IndexedDB store (`gravel-scout-offline-ride-v1`), separate from `web/storage.js` backups. Use **Forget ride** to clear both the saved ride and any optional recovery entry.
 - **Allowlist-only Service Worker (`web/sw.js`):** Caches only an explicit list of static Ride Mode app-shell files. Never blanket-caches API responses, keys, OAuth requests, location data, model requests, event queries, or private GPX/JSON files. Updates wait in the background instead of force-reloading an active ride.
 - **Progress & privacy:** Actual ride progress stays in memory by default. An opt-in toggle saves progress on the device for crash recovery and clears it immediately when unchecked. Ride Mode displays an explicit warning whenever event data is unavailable or stale offline and never implies a route is clear without verified closures.
-- **Platform-agnostic pacing math (Garmin independence):** Core pacing calculations in `web/events.js` and `web/ride-metrics.js` are pure JavaScript with zero DOM, IndexedDB, or Service Worker dependencies. Any future Garmin Connect IQ integration remains completely independent of the Android PWA implementation.
+
+### How Ride Mode measures pace
+
+**Finish target** includes every planned stop. Ride Mode subtracts the full stop budget from the target to calculate a steady moving pace. It compares the projected finish at that pace with the target. **Leg schedule** uses the speeds you chose for each leg. **Current moving pace** uses distance actually ridden and estimated time moving. Only the displayed required speed rounds up to a tenth of a km/h.
+
+- On a 60 km route with a three-hour target and one 15-minute stop, arriving at km 20 after 1:10 and leaving after 1:25 both require 25.26 km/h (displayed as 25.3). Adding another five-minute stop raises the requirement to 26.67 km/h.
+- On an 80 km route with a 2:40 target and five minutes of stops remaining, km 40 at 1:18 is 30 seconds behind the steady target. The finish projections are 2:40:30 at target pace, 2:41:00 at current moving pace with no prior stops, and 2:43:00 at a selected 30 km/h leg speed. The last schedule puts you two minutes ahead at km 40.
+
+Enter elapsed time and route position together while stopped. At a checkpoint, enter planned minutes spent so far or select **Leaving now** when the full stop is complete. Enter excess stop time under unplanned stops. Earlier planned stops are assumed taken. For a detour, set your actual odometer distance and extra distance still ahead separately. Changing route position clears those overrides. Without a finish target the app shows the original leg schedule.
+
+The [portable pacing module](web/pace/pace.js) uses metres and seconds. Its [synthetic test vectors](web/pace/pace.vectors.json) can be reused in a separate device implementation. No Garmin SDK or device access is required.
 
 ### Private Android setup over USB
 

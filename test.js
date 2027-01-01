@@ -1207,9 +1207,10 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   console.log("Actual ride progress, goal pace and remaining events passed");
 }
 
-{
+import("./web/pace/pace.js").then(({pace})=>{
   const rideEvents=require("./web/events");
-  const {evaluateRide,formatDuration,formatOffset}=require("./web/ride-metrics");
+  const {evaluateRide: evaluate,formatDuration,formatOffset}=require("./web/ride-metrics");
+  const evaluateRide=(api,clock,opts)=>evaluate(api,clock,opts,pace);
   const {validatePreparedRide}=require("./web/offline-ride");
   const fs=require("fs");
   const minute=60000;
@@ -1268,7 +1269,7 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   assert.ok(!/\b(document|window|indexedDB|navigator|serviceWorker|localStorage)\b/.test(metricsSrc));
 
   console.log("Ride Mode 60 km / 80 km acceptance, edge cases, SW allowlist, and pure math checks passed");
-}
+}).catch(err=>{console.error(err);process.exitCode=1;});
 
 {
   const tp=require("./web/tp-events");

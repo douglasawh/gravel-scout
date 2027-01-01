@@ -32,6 +32,8 @@ class RideHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return None
         target = Path(self.translate_path(self.path)).resolve()
+        if target == ROOT / "pace" / "pace.js":
+            return super().send_head()
         if (target.parent not in {ROOT, ROOT / "icons"} or not target.is_file()
                 or target.suffix not in {".html", ".js", ".css", ".png", ".svg", ".webmanifest"}):
             return self.send_error(404)

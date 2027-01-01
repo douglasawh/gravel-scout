@@ -76,6 +76,7 @@ def main():
                     assert "/events.js" in cache_keys
                     assert "/route-match.js" in cache_keys
                     assert "/ride-metrics.js" in cache_keys
+                    assert "/pace/pace.js" in cache_keys
                     assert "/offline-ride.js" in cache_keys
                     assert all("?" not in k for k in cache_keys)
                     assert all("api" not in k.lower() and "oauth" not in k.lower() and not k.endswith(".gpx") for k in cache_keys)
@@ -111,7 +112,7 @@ def main():
                         "goal": 180,
                         "splits": [
                             {"km": 20, "minutes": 15, "speed": 40},
-                            {"km": 40, "minutes": 5, "speed": 20},
+                            {"km": 40, "minutes": 0, "speed": 20},
                         ],
                     }).encode("utf-8")
 
@@ -143,7 +144,7 @@ def main():
                     assert not page.is_checked("#rmKeepRecovery")
                     page.fill("#rmKm", "20")
                     page.fill("#rmTime", "1:10")
-                    assert page.inner_text("#outFinish") == "3:00:00"
+                    assert page.inner_text("#outFinish") == "3:15:00"
 
                     page.fill("#rmTime", "")
                     assert page.inner_text("#outFinish") == "—"
@@ -178,17 +179,23 @@ def main():
                     # Verify 60 km acceptance test OFFLINE: arriving km 20 at 1:10 AND leaving at 1:25.
                     offline_page.fill("#rmKm", "20")
                     offline_page.fill("#rmTime", "1:10")
-                    assert offline_page.inner_text("#outDelta") == "0:10:00 behind"
-                    assert offline_page.inner_text("#outFinish") == "3:00:00"
-                    assert offline_page.inner_text("#outRequired") == "26.7 km/h"
+                    assert offline_page.inner_text("#outDelta") == "0:15:00 behind"
+                    assert offline_page.inner_text("#outFinish") == "3:15:00"
+                    assert offline_page.inner_text("#outRequired") == "25.3 km/h"
                     assert "40.00 km" in offline_page.inner_text("#outRemaining")
                     assert "40.0 km" in offline_page.inner_text("#outNextCp")
 
+                    assert "25.26 km/h" in offline_page.inner_text("#outGoalStatus")
+                    assert "3:45:00" in offline_page.inner_text("#outPaceFinish")
+                    offline_page.fill("#rmTime", "1:17:30")
+                    offline_page.fill("#rmSpent", "7.5")
+                    assert offline_page.inner_text("#outFinish") == "3:15:00"
+                    assert "3:45:00" in offline_page.inner_text("#outPaceFinish")
                     offline_page.fill("#rmTime", "1:25")
                     offline_page.check("#rmLeaving")
-                    assert offline_page.inner_text("#outFinish") == "3:00:00"
-                    assert offline_page.inner_text("#outRequired") == "26.7 km/h"
-                    assert "0:05:00" in offline_page.inner_text("#outStopsLeft")
+                    assert offline_page.inner_text("#outFinish") == "3:15:00"
+                    assert offline_page.inner_text("#outRequired") == "25.3 km/h"
+                    assert "0:00:00" in offline_page.inner_text("#outStopsLeft")
 
                     # Verify edge cases offline: hours >24, missed checkpoints, unplanned stop, route deviation.
                     offline_page.fill("#rmKm", "45")
@@ -198,7 +205,7 @@ def main():
                     assert offline_page.is_visible("#offRouteBanner")
                     assert offline_page.is_visible("#missedCpNote")
                     assert "CP2 (40.0 km)" in offline_page.inner_text("#missedCpNote")
-                    assert offline_page.inner_text("#outFinish") == "25:46:02"
+                    assert offline_page.inner_text("#outFinish") == "25:42:17"
 
                     # Verify finished ride state offline.
                     offline_page.fill("#rmKm", "60")
@@ -214,7 +221,7 @@ def main():
                     offline_page.reload(wait_until="domcontentloaded")
                     offline_page.wait_for_function("document.querySelector('#rmKm').value === '20'")
                     assert offline_page.is_checked("#rmKeepRecovery")
-                    assert offline_page.inner_text("#outFinish") == "3:00:00"
+                    assert offline_page.inner_text("#outFinish") == "3:15:00"
                     offline_page.uncheck("#rmKeepRecovery")
                     offline_page.wait_for_function("async () => !(await offlineRideStore.loadRecoveryProgress())")
                     offline_page.reload(wait_until="domcontentloaded")
@@ -249,11 +256,20 @@ def main():
                     p80.click("#viewPacing")
                     assert p80.evaluate("document.activeElement.id === 'rideHero'")
                     assert p80.evaluate("document.querySelector('#rideHero').getBoundingClientRect().top >= document.querySelector('header').getBoundingClientRect().bottom")
-                    assert p80.inner_text("#outDelta") == "0:02:00 ahead"
+                    assert p80.inner_text("#outDelta") == "0:00:30 behind"
+                    assert "0:02:00 ahead" in p80.inner_text("#outPlanSub")
+                    assert "2:43:00" in p80.inner_text("#outPlanSub")
                     assert p80.inner_text("#outRequired") == "31.2 km/h"
                     assert "31.17 km/h" in p80.inner_text("#outGoalStatus")
                     assert "2:41:00" in p80.inner_text("#outPaceFinish")
-                    assert p80.inner_text("#outFinish") == "2:43:00"
+                    assert p80.inner_text("#outFinish") == "2:40:30"
+                    p80.click("#rmDetour summary")
+                    p80.fill("#rmExtra", "2")
+                    assert "32.73 km/h" in p80.inner_text("#outGoalStatus")
+                    p80.fill("#rmExtra", "0")
+                    p80.fill("#rmRidden", "42")
+                    assert "2:37:17" in p80.inner_text("#outPaceFinish")
+                    assert p80.inner_text("#outFinish") == "2:40:30"
 
                     # Mobile overflow check (390px wide).
                     assert p80.evaluate("document.body.scrollWidth <= innerWidth")
