@@ -17,6 +17,7 @@ jobs:
       - run: python3 -m playwright install --with-deps chromium
       - run: python3 smoke.py
       - run: python3 map_smoke.py
+      - run: python3 offline_ride_smoke.py
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 5

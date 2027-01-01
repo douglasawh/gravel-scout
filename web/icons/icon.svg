@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gravel Scout">
+  <rect width="512" height="512" rx="96" fill="#103c34"/>
+  <path fill="#c4f16a" d="M56 376 208 128l62 92 52-72 134 228H332L208 208 108 376z"/>
+  <circle cx="388" cy="126" r="24" fill="#c4f16a" opacity="0.85"/>
+</svg>

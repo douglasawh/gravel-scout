@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103c34">
+<title>Gravel Scout · Ride Mode</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./ride.css">
+</head>
+<body>
+<header class="ride-header">
+  <div class="ride-brand">
+    <svg width="32" height="20" viewBox="0 0 40 25" aria-hidden="true">
+      <path fill="#c4f16a" d="M0 24 16 1l6 9 5-7 13 21H28L16 9 6 24z"/>
+    </svg>
+    <div>
+      <strong>Ride Mode</strong>
+      <span id="rideRouteTitle">No ride prepared</span>
+    </div>
+  </div>
+  <a class="nav-link" href="./index.html">Planner</a>
+</header>
+
+<main class="ride-main">
+  <div id="swUpdateBanner" class="banner banner-update" role="status" hidden>
+    <span>App update ready. Keep riding, or reload when stopped.</span>
+    <button type="button" id="swReloadBtn">Reload</button>
+  </div>
+
+  <p id="eventWarningBanner" class="banner banner-warn" role="alert">
+    Event data unavailable offline · route clearance is not verified.
+  </p>
+
+  <p id="offRouteBanner" class="banner banner-danger" role="alert" hidden>
+    Off route reported · pacing estimates are paused from assuming you are on track. Use your GPX/map to rejoin before relying on ETA.
+  </p>
+
+  <section id="rideHero" class="hero-panel" aria-label="Live pacing summary">
+    <div id="emptyRideState" class="empty-state">
+      <h1>No ride prepared</h1>
+      <p>Load a local GPX file (and optional pacing JSON) under <strong>Prepare for offline use</strong> below. No date, location permission, or sign-in required.</p>
+    </div>
+
+    <div id="metricsGrid" hidden>
+      <div class="metric-card metric-primary">
+        <span class="metric-label">Ahead / Behind</span>
+        <output id="outDelta" class="metric-value">—</output>
+        <span id="outPlanSub" class="metric-sub">Enter progress below</span>
+      </div>
+
+      <div class="metric-grid-2">
+        <div class="metric-card">
+          <span class="metric-label">Projected Finish</span>
+          <output id="outFinish" class="metric-value">—</output>
+          <span id="outPaceFinish" class="metric-sub">At planned leg speeds</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Remaining</span>
+          <output id="outRemaining" class="metric-value">—</output>
+          <span id="outStopsLeft" class="metric-sub">—</span>
+        </div>
+      </div>
+
+      <div class="metric-grid-2">
+        <div class="metric-card">
+          <span class="metric-label">Required Speed</span>
+          <output id="outRequired" class="metric-value">—</output>
+          <span id="outGoalStatus" class="metric-sub">No goal set</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Next Checkpoint</span>
+          <output id="outNextCp" class="metric-value">—</output>
+          <span id="outNextCpSub" class="metric-sub">—</span>
+        </div>
+      </div>
+
+      <p id="missedCpNote" class="inline-warn" role="status" hidden></p>
+    </div>
+  </section>
+
+  <section id="progressSection" class="card" aria-label="Manual progress entry" hidden>
+    <h2>Update progress</h2>
+    <p class="hint">Manual entry only · no GPS, date, or account required. Stops count once.</p>
+
+    <label class="field">
+      Checkpoint or finish
+      <select id="rmAt">
+        <option value="">Custom distance</option>
+      </select>
+    </label>
+
+    <div class="field-row">
+      <label class="field">
+        Distance · km
+        <input id="rmKm" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" placeholder="20">
+      </label>
+      <label class="field">
+        Elapsed · h:mm or h:mm:ss
+        <input id="rmTime" type="text" maxlength="10" autocomplete="off" placeholder="1:10">
+      </label>
+    </div>
+
+    <label id="rmStopWrap" class="check-row" hidden>
+      <input id="rmLeaving" type="checkbox" autocomplete="off">
+      <span>Leaving now · planned stop already included in elapsed time</span>
+    </label>
+
+    <label class="field">
+      Unplanned stop so far · min (optional)
+      <input id="rmUnplanned" type="number" inputmode="decimal" min="0" max="1440" step="any" value="0" autocomplete="off">
+    </label>
+
+    <label class="check-row">
+      <input id="rmOffRoute" type="checkbox" autocomplete="off">
+      <span>Off route / route deviation (show manual warning)</span>
+    </label>
+
+    <label class="check-row">
+      <input id="rmKeepRecovery" type="checkbox" autocomplete="off">
+      <span>Save progress on this device for crash recovery (opt-in)</span>
+    </label>
+
+    <p id="rmError" class="inline-error" role="alert" hidden></p>
+
+    <div class="btn-row">
+      <button type="button" id="rmClearBtn" class="btn-secondary">Clear progress</button>
+    </div>
+  </section>
+
+  <details id="preparePanel" class="card" open>
+    <summary>Prepare for offline use</summary>
+    <p class="hint">Saves only the selected route and validated pacing settings on this device. Your original GPX and pacing JSON stay usable for recovery.</p>
+
+    <p id="storageStatusBanner" class="status-pill" role="status">Checking device storage…</p>
+    <p id="swStatus" class="hint"></p>
+
+    <label class="field">
+      Route label (optional)
+      <input id="prepName" type="text" maxlength="120" autocomplete="off" placeholder="Weekend loop">
+    </label>
+
+    <label class="field">
+      1. Load local GPX track
+      <input id="prepGpx" type="file" accept=".gpx,application/gpx+xml">
+    </label>
+
+    <label class="field">
+      2. Optional pacing JSON (<code>scout-pacing-1</code>)
+      <input id="prepPacing" type="file" accept=".json,application/json">
+    </label>
+
+    <div class="field-row">
+      <label class="field">
+        Base speed · km/h
+        <input id="prepSpeed" type="number" inputmode="decimal" min="1" max="150" step="any" value="30">
+      </label>
+      <label class="field">
+        Goal · min (optional)
+        <input id="prepGoal" type="number" inputmode="decimal" min="1" max="10080" step="any" placeholder="180">
+      </label>
+    </div>
+
+    <div id="prepSplitsWrap">
+      <div class="splits-head">
+        <strong>Checkpoints & stops</strong>
+        <button type="button" id="prepAddSplit" class="btn-small">+ Add stop</button>
+      </div>
+      <div id="prepSplits"></div>
+    </div>
+
+    <p id="prepStatus" class="hint" role="status"></p>
+
+    <div class="btn-row">
+      <button type="button" id="prepSaveBtn" class="btn-primary" disabled>Save for offline use</button>
+      <button type="button" id="forgetRideBtn" class="btn-danger" hidden>Forget ride</button>
+    </div>
+  </details>
+
+  <section id="planSummaryCard" class="card" hidden>
+    <h2>Prepared plan</h2>
+    <p id="planMeta" class="hint"></p>
+    <ol id="planLegs" class="legs-list"></ol>
+  </section>
+
+  <footer class="ride-footer">
+    <span id="connStatus">Offline-ready static shell · manual elapsed mode</span>
+  </footer>
+</main>
+
+<script src="./route-match.js"></script>
+<script src="./events.js"></script>
+<script src="./ride-metrics.js"></script>
+<script src="./offline-ride.js"></script>
+<script src="./ride.js"></script>
+<script src="./pwa.js"></script>
+</body>
+</html>
