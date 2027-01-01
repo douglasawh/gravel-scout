@@ -4,11 +4,12 @@
 // model requests, event queries, and private files are excluded by design.
 const CACHE_PREFIX = "gravel-scout-shell-";
 const SCOPE_PREFIX = CACHE_PREFIX + encodeURIComponent(self.registration.scope) + "-";
-const CACHE_NAME = SCOPE_PREFIX + "v2";
+const CACHE_NAME = SCOPE_PREFIX + "v3";
 
 const SHELL_FILES = [
   "./ride.html",
   "./ride.js",
+  "./pace/pace.js",
   "./ride.css",
   "./ride-metrics.js",
   "./offline-ride.js",

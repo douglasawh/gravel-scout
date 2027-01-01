@@ -75,6 +75,12 @@
   }
 
   async function check(restore = false) {
+    if (location.protocol === "file:") {
+      show("blocked", "Start the Ride Mode server", "Run python3 ride_server.py and open http://localhost:8741/ride.html. Direct file previews cannot load Ride Mode.");
+      button.hidden = true;
+      $("preparePanel").hidden = true;
+      return;
+    }
     const run = ++serial;
     if (!window.isSecureContext || !navigator.serviceWorker || !/^https?:$/.test(location.protocol)) {
       show("blocked", "Offline access unavailable", "Use HTTPS or localhost in a browser with service workers enabled.");

@@ -1,3 +1,4 @@
+import { pace } from "./pace/pace.js";
 "use strict";
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -190,6 +191,9 @@
       km: $("rmKm").value,
       time: $("rmTime").value,
       leaving: $("rmLeaving").checked,
+      spent: $("rmSpent").value,
+      ridden: $("rmRidden").value,
+      extra: $("rmExtra").value,
       unplanned: $("rmUnplanned").value,
       offRoute: $("rmOffRoute").checked,
       loggedCheckpointKms: Array.from(loggedCheckpointKms),
@@ -217,6 +221,8 @@
       activeClock.legs.some((leg) => leg.end === kmVal && leg.leave > leg.arrive);
     $("rmStopWrap").hidden = !hasStopHere;
     if (!hasStopHere) $("rmLeaving").checked = false;
+    $("rmSpentWrap").hidden = !hasStopHere || $("rmLeaving").checked;
+    if ($("rmSpentWrap").hidden) $("rmSpent").value = "";
 
     if (!kmRaw || !timeRaw) {
       resetMetricOutputs();
@@ -229,18 +235,26 @@
       const actualMs = rideEvents.parseElapsed(timeRaw);
       const unplanned = $("rmUnplanned").value === "" ? 0 : $("rmUnplanned").valueAsNumber;
       if (!$("rmUnplanned").validity.valid || unplanned * 60000 > actualMs) throw Error("Check unplanned stop minutes against elapsed time.");
-      if (activeClock.legs.slice(0, -1).some((leg) => Math.abs(leg.end - kmVal) < 1e-6)) {
-        loggedCheckpointKms.add(kmVal);
-      }
+      const optional = (id, fallback) => {
+        const input = $(id);
+        if (!input.validity.valid) throw Error("Check the distance and stop fields.");
+        return input.value === "" ? fallback : input.valueAsNumber;
+      };
       result = rideMetrics.evaluateRide(rideEvents, activeClock, {
         km: kmVal,
+        riddenKm: optional("rmRidden", kmVal),
+        extraKm: optional("rmExtra", 0),
+        stopSpentMinutes: optional("rmSpent", 0),
         actualMs,
         leaving: $("rmLeaving").checked,
         goalMinutes: activeRide.pacing.goal,
         unplannedStopMinutes: Number.isFinite(unplanned) ? unplanned : 0,
         offRoute,
         loggedCheckpointKms: Array.from(loggedCheckpointKms),
-      });
+      }, pace);
+      if (activeClock.legs.slice(0, -1).some((leg) => Math.abs(leg.end - kmVal) < 1e-6)) {
+        loggedCheckpointKms.add(kmVal);
+      }
     } catch (err) {
       resetMetricOutputs();
       $("rmError").textContent = err.message;
@@ -251,27 +265,28 @@
     $("rmError").hidden = true;
     $("rideHero").hidden = false;
     $("viewPacing").disabled = false;
+    const target = result.target;
+    const delta = target ? target.planDeltaS * 1000 : result.delta;
+    const finish = target ? target.finishOnPlanS * 1000 : result.planFinish;
     const deltaEl = $("outDelta");
-    deltaEl.textContent = rideMetrics.formatOffset(result.delta, " ahead", " behind");
-    deltaEl.className =
-      "metric-value " +
-      (Math.round(Math.abs(result.delta) / 1000) === 0
-        ? "state-even"
-        : result.delta < 0
-        ? "state-ahead"
-        : "state-behind");
-    $("outPlanSub").textContent =
-      (result.finished ? "Ride finished" : "Planned here +" + rideMetrics.formatDuration(result.planned)) +
-      (result.unplannedStopMs > 0 ? " · +" + Math.round(result.unplannedStopMs / 60000) + " min unplanned stop" : "");
-
-    $("outFinish").textContent = rideMetrics.formatDuration(result.planFinish);
+    $("deltaLabel").textContent = target ? "Finish target" : "Leg schedule";
+    $("finishLabel").textContent = result.finished ? "Elapsed time" : target ? "At target pace" : "At leg speeds";
+    deltaEl.textContent = rideMetrics.formatOffset(delta, " ahead", " behind");
+    deltaEl.className = "metric-value " +
+      (Math.round(Math.abs(delta) / 1000) === 0 ? "state-even" : delta < 0 ? "state-ahead" : "state-behind");
+    $("outPlanSub").textContent = target
+      ? "Leg schedule · " + rideMetrics.formatOffset(result.delta, " ahead", " behind") +
+        " · finish " + rideMetrics.formatDuration(result.planFinish)
+      : "Planned here +" + rideMetrics.formatDuration(result.planned);
+    if (result.extraKm) $("outPlanSub").textContent = "Leg schedule excludes the detour.";
+    $("outFinish").textContent = rideMetrics.formatDuration(finish);
     if (result.finished) {
       $("outPaceFinish").textContent = "Final elapsed time";
     } else if (result.paceFinish != null) {
       $("outPaceFinish").textContent =
         "At current moving pace: " + rideMetrics.formatDuration(result.paceFinish);
     } else {
-      $("outPaceFinish").textContent = "At planned leg speeds";
+      $("outPaceFinish").textContent = "No moving average yet";
     }
 
     $("outRemaining").textContent = result.remaining.toFixed(2) + " km";
@@ -284,7 +299,7 @@
     } else if (result.finished) {
       $("outRequired").textContent = "Done";
       $("outGoalStatus").textContent =
-        "Goal · " + rideMetrics.formatOffset(result.planFinish - result.goal, " to spare", " over");
+        "Goal · " + rideMetrics.formatOffset(delta, " to spare", " over");
     } else if (result.requiredExact === null) {
       $("outRequired").textContent = "None left";
       $("outGoalStatus").textContent = "No moving time left within goal";
@@ -296,7 +311,7 @@
       $("outGoalStatus").textContent =
         result.requiredExact.toFixed(2) +
         " km/h exact · " +
-        rideMetrics.formatOffset(result.planFinish - result.goal, " under goal", " over goal");
+        rideMetrics.formatOffset(delta, " under goal", " over goal");
     }
 
     if (result.finished) {
@@ -305,14 +320,14 @@
     } else if (result.nextCheckpoint) {
       $("outNextCp").textContent = result.nextCheckpoint.km.toFixed(1) + " km";
       $("outNextCpSub").textContent =
-        "ETA +" +
+        (result.extraKm ? "Original route ETA +" : "ETA +") +
         rideMetrics.formatDuration(result.nextCheckpoint.projectedArriveMs) +
         (result.nextCheckpoint.stopMinutes > 0
           ? " · " + Math.round(result.nextCheckpoint.stopMinutes) + " min stop"
           : " · pass-through");
     } else {
       $("outNextCp").textContent = "Finish";
-      $("outNextCpSub").textContent = result.totalKm.toFixed(2) + " km · " + rideMetrics.formatDuration(result.planFinish);
+      $("outNextCpSub").textContent = "Route km " + result.totalKm.toFixed(2);
     }
 
     if (result.missedCheckpoints.length) {
@@ -335,6 +350,9 @@
     $("rmTime").value = "";
     $("rmLeaving").checked = false;
     $("rmUnplanned").value = "0";
+    for (const id of ["rmRidden", "rmExtra", "rmSpent"]) $(id).value = "";
+    $("rmDetour").open = false;
+    $("rmSpentWrap").hidden = true;
     $("rmOffRoute").checked = false;
     $("rmStopWrap").hidden = true;
     $("offRouteBanner").hidden = true;
@@ -347,16 +365,22 @@
   $("rmAt").onchange = (e) => {
     $("rmKm").value = e.target.value;
     $("rmLeaving").checked = false;
+    $("rmSpent").value = "";
+    $("rmRidden").value = "";
+    $("rmExtra").value = "";
     refreshMetrics();
   };
   $("rmKm").oninput = () => {
     $("rmAt").value = "";
     $("rmLeaving").checked = false;
+    $("rmSpent").value = "";
+    $("rmRidden").value = "";
+    $("rmExtra").value = "";
     refreshMetrics();
   };
   $("rmTime").oninput = refreshMetrics;
   $("rmLeaving").onchange = refreshMetrics;
-  $("rmUnplanned").oninput = refreshMetrics;
+  for (const id of ["rmUnplanned", "rmRidden", "rmExtra", "rmSpent"]) $(id).oninput = refreshMetrics;
   $("rmOffRoute").onchange = refreshMetrics;
 
   $("rmKeepRecovery").onchange = async (e) => {
@@ -464,7 +488,10 @@
       const speed = $("prepSpeed").valueAsNumber;
       const goal = $("prepGoal").value === "" ? null : $("prepGoal").valueAsNumber;
       const splits = readDraftSplits();
-      rideEvents.rideClock(draftTotalKm, speed, splits);
+      const plan = rideEvents.rideClock(draftTotalKm, speed, splits);
+      if (goal !== null && goal * 60000 <= plan.stopped) {
+        throw Error("Choose a finish target longer than the planned stops.");
+      }
       if (goal !== null && !(Number.isFinite(goal) && goal >= 1 && goal <= 10080)) {
         throw Error("Goal must be 1–10,080 minutes or blank.");
       }
@@ -548,6 +575,10 @@
         $("rmTime").value = recovered.time || "";
         $("rmLeaving").checked = Boolean(recovered.leaving);
         $("rmUnplanned").value = recovered.unplanned || "0";
+        $("rmRidden").value = recovered.ridden ?? "";
+        $("rmExtra").value = recovered.extra ?? "";
+        $("rmSpent").value = recovered.spent ?? "";
+        $("rmDetour").open = Boolean(recovered.ridden || recovered.extra);
         $("rmOffRoute").checked = Boolean(recovered.offRoute);
         loggedCheckpointKms = new Set(Array.isArray(recovered.loggedCheckpointKms) ? recovered.loggedCheckpointKms : []);
         refreshMetrics();

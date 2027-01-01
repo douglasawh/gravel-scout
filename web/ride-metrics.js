@@ -3,7 +3,6 @@
 // Zero DOM, IndexedDB, or Service Worker dependencies so core pacing logic
 // stays reusable and independent of any future Garmin Connect IQ integration.
 const rideMetrics = (() => {
-  const HOUR_MS = 3600000;
   const MIN_MS = 60000;
 
   function formatDuration(ms) {
@@ -24,7 +23,8 @@ const rideMetrics = (() => {
   }
 
   /**
-   * Compute full ride status from pure inputs.
+   * Compute ride status with the portable pace function supplied by the caller.
+   * target uses elapsed seconds. Leg schedule fields use milliseconds.
    * Reuses rideEvents.progressAt for plan-anchored delta, remaining stops,
    * plan-anchored projected finish, and required moving speed.
    *
@@ -38,10 +38,13 @@ const rideMetrics = (() => {
    *   stops or splits (so riders know which stops were passed/skipped).
    * - nextCheckpoint: next leg end strictly beyond `km`, if any.
    */
-  function evaluateRide(eventsApi, clock, opts) {
+  function evaluateRide(eventsApi, clock, opts, pace) {
     const {
       km,
       actualMs,
+      riddenKm = km,
+      extraKm = 0,
+      stopSpentMinutes = 0,
       leaving = false,
       goalMinutes = null,
       unplannedStopMinutes = 0,
@@ -49,36 +52,44 @@ const rideMetrics = (() => {
       loggedCheckpointKms = [],
     } = opts;
 
-    const base = eventsApi.progressAt(clock, km, actualMs, leaving, goalMinutes);
     const totalKm = clock.legs.at(-1).end;
-    const finished = base.remaining <= 1e-9;
+    // GPX coordinate precision can put a nominal finish a few millimetres away.
+    const position = Number.isFinite(km) && km > 0 && Math.abs(km - totalKm) < 1e-5 ? totalKm : km;
+    const base = eventsApi.progressAt(clock, position, actualMs, leaving, goalMinutes);
+    if (![riddenKm, extraKm, stopSpentMinutes, unplannedStopMinutes].every(
+      v => Number.isFinite(v) && v >= 0
+    )) throw Error("Use non-negative distances and stop times.");
+    if (base.remaining === 0 && extraKm > 0) throw Error("Clear the extra distance at the finish.");
+    const remaining = base.remaining + extraKm;
+    const finished = remaining === 0;
+    const stop = clock.legs.find(leg => leg.end === km);
+    const spent = stopSpentMinutes * MIN_MS;
+    if (spent && (!stop || leaving || spent > stop.leave - stop.arrive + 1e-6)) {
+      throw Error("Use only the minutes spent at this planned stop. Enter any excess as unplanned.");
+    }
+    const stops = Math.max(0, base.stops - spent);
 
-    const unplannedMs =
-      Number.isFinite(unplannedStopMinutes) && unplannedStopMinutes > 0
-        ? unplannedStopMinutes * MIN_MS
-        : 0;
-    const completedPlannedStopMs = Math.max(
-      0,
-      clock.stopped - base.stops
-    );
-    const actualMovingMs = Math.max(0, actualMs - completedPlannedStopMs - unplannedMs);
-    const observedSpeedKmh =
-      km > 0 && actualMovingMs > 0 ? (km * HOUR_MS) / actualMovingMs : null;
-
-    // Current-moving-speed projection: elapsed so far + remaining at observed
-    // moving speed + remaining planned stops ahead.
-    const paceFinish =
-      finished
-        ? actualMs
-        : observedSpeedKmh && observedSpeedKmh > 0
-        ? actualMs + (base.remaining * HOUR_MS) / observedSpeedKmh + base.stops
-        : null;
-
-    const requiredExact = base.required;
-    const requiredDisplay1 =
-      requiredExact != null && requiredExact <= 150
-        ? Math.ceil(requiredExact * 10 - 1e-9) / 10
-        : null;
+    const unplannedMs = unplannedStopMinutes * MIN_MS;
+    if (spent + unplannedMs > actualMs) throw Error("Stop time exceeds elapsed time.");
+    const actualMovingMs = Math.max(0, actualMs - Math.max(0, clock.stopped - stops) - unplannedMs);
+    // The split schedule may intentionally differ from the finish goal.
+    // When no goal is set, use the schedule only to compute the moving ETA.
+    const snapshot = pace({
+      plannedRouteM: totalKm * 1000,
+      remainingM: remaining * 1000,
+      riddenM: riddenKm * 1000,
+      elapsedS: actualMs / 1000,
+      movingS: actualMovingMs / 1000,
+      targetFinishS: (base.goal ?? clock.elapsed) / 1000,
+      plannedStopTotalS: clock.stopped / 1000,
+      plannedStopLeftS: stops / 1000,
+    });
+    if (snapshot.status === "invalid") throw Error("The finish target must allow time for riding after all stops.");
+    const observedSpeedKmh = snapshot.movingAvgKmh;
+    const paceFinish = snapshot.finishAtAvgS === null ? null : snapshot.finishAtAvgS * 1000;
+    const requiredExact = base.goal === null ? null : snapshot.requiredKmh;
+    const requiredDisplay1 = requiredExact != null && requiredExact <= 150
+      ? Math.ceil(requiredExact * 10 - 1e-9) / 10 : null;
 
     const nextLeg = finished ? null : clock.legs.find((leg) => leg.end > km) || null;
     const nextCheckpoint =
@@ -86,7 +97,7 @@ const rideMetrics = (() => {
         ? {
             km: nextLeg.end,
             plannedArriveMs: nextLeg.arrive,
-            projectedArriveMs: nextLeg.arrive + base.delta,
+            projectedArriveMs: nextLeg.arrive + base.delta - spent,
             stopMinutes: Math.max(0, (nextLeg.leave - nextLeg.arrive) / MIN_MS),
           }
         : null;
@@ -111,12 +122,20 @@ const rideMetrics = (() => {
 
     return {
       ...base,
+      delta: base.delta - spent,
+      planned: base.planned + spent,
+      finish: base.finish - spent,
+      remaining,
+      stops,
+      required: requiredExact,
+      target: base.goal === null ? null : snapshot,
+      extraKm,
       totalKm,
       finished,
       unplannedStopMs: unplannedMs,
       actualMovingMs,
       observedSpeedKmh,
-      planFinish: base.finish,
+      planFinish: base.finish - spent,
       paceFinish,
       requiredExact,
       requiredDisplay1,

@@ -54,14 +54,14 @@
 
     <div id="metricsGrid" hidden>
       <div class="metric-card metric-primary">
-        <span class="metric-label">Ahead / Behind</span>
+        <span class="metric-label" id="deltaLabel">Ahead / Behind</span>
         <output id="outDelta" class="metric-value">—</output>
         <span id="outPlanSub" class="metric-sub">Enter progress below</span>
       </div>
 
       <div class="metric-grid-2">
         <div class="metric-card">
-          <span class="metric-label">Projected Finish</span>
+          <span class="metric-label" id="finishLabel">Projected Finish</span>
           <output id="outFinish" class="metric-value">—</output>
           <span id="outPaceFinish" class="metric-sub">At planned leg speeds</span>
         </div>
@@ -102,7 +102,7 @@
 
     <div class="field-row">
       <label class="field">
-        Distance · km
+        Route position · km
         <input id="rmKm" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" placeholder="20">
       </label>
       <label class="field">
@@ -116,11 +116,25 @@
       <span>Leaving now · planned stop already included in elapsed time</span>
     </label>
 
+    <label id="rmSpentWrap" class="field" hidden>
+      Minutes spent at this stop so far
+      <input id="rmSpent" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" placeholder="0">
+    </label>
     <label class="field">
       Unplanned stop so far · min (optional)
       <input id="rmUnplanned" type="number" inputmode="decimal" min="0" max="1440" step="any" value="0" autocomplete="off">
     </label>
 
+    <details id="rmDetour">
+      <summary>Adjust for a detour</summary>
+      <p class="hint">Enter your position on the original route above. Changing it resets these detour values.</p>
+      <label class="field">Actual distance ridden · km
+        <input id="rmRidden" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" placeholder="Same as route position">
+      </label>
+      <label class="field">Extra distance still ahead · km
+        <input id="rmExtra" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" placeholder="0">
+      </label>
+    </details>
     <label class="check-row">
       <input id="rmOffRoute" type="checkbox" autocomplete="off">
       <span>Off route / route deviation (show manual warning)</span>
@@ -168,7 +182,7 @@
         <input id="prepSpeed" type="number" inputmode="decimal" min="1" max="150" step="any" value="30">
       </label>
       <label class="field">
-        Goal · min (optional)
+        Finish target · min, including stops (optional)
         <input id="prepGoal" type="number" inputmode="decimal" min="1" max="10080" step="any" placeholder="180">
       </label>
     </div>
@@ -204,7 +218,7 @@
 <script src="./events.js"></script>
 <script src="./ride-metrics.js"></script>
 <script src="./offline-ride.js"></script>
-<script src="./ride.js"></script>
+<script type="module" src="./ride.js"></script>
 <script src="./pwa.js"></script>
 </body>
 </html>
