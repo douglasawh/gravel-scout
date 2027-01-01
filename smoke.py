@@ -19,6 +19,15 @@ with sync_playwright() as api:
     page.click("#cancel")
     page.locator("[data-analyze]").first.click()
     assert page.locator("#analysisRows tr").count()==3
+    assert "solo" in page.inner_text("#fitRecord").lower()
+    page.select_option("#fitGoal","40 km TT preparation")
+    assert "rehearsal" in page.inner_text("#fitTraining")
+    page.select_option("#fitEffort","During workout")
+    assert "workout" in page.inner_text("#fitRecord")
+    page.click("#aiPanel summary")
+    assert page.locator("#aiSend").is_disabled()
+    assert page.inner_text("#analysisTitle") not in page.inner_text("#aiPreview")
+    page.click("#aiPanel summary")
     page.click("#closeAnalysis")
     with page.expect_download() as csv_download:
         page.click("#csv")

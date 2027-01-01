@@ -4,6 +4,14 @@
   let home=[originPlace().lat,originPlace().lon];
   let center=home,z=9,w=0,h=0,roads=[],match=null,selected=null,drag=null;
   let controls=null,markers=[];
+  document.addEventListener("assessmentMap",e=>{
+    const info=e.detail;
+    if(!info.path)return;
+    try{
+      const result=traceInterruptions(info.path,controls);
+      info.summary={events:result.events,mapped:!!controls,complete:!layerWarning(result)};
+    }catch{info.summary=null;}
+  });
   const colors={Gravel:"#af5600",Road:"#446ea3",Other:"#9468ba",Restricted:"#c4344c",Unknown:"#919c9a"};
   const world=()=>256*2**z;
   function project([lat,lon]){

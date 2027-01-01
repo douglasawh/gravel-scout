@@ -420,3 +420,38 @@ console.log("Top 10 record comparison checks passed");
   assert.equal(traceInterruptions([[45,-93],[45.001,-93.00001],[45.002,-93]],null).events.length,0);
   console.log("Mapped control, junction and bend checks passed");
 }
+
+{
+  const fit=require("./web/assessment");
+  const options={goal:"40 km TT preparation",effort:"During workout",preference:"Prefer flat",
+    position:"Drops",demo:false,wind:true};
+  const row={name:"PRIVATE",notes:"PRIVATE",lat:42,lon:17,id:"12345",pr:1750,
+    km:30,kom:3300,surface:"Gravel",terrain:"Within terrain limits",head:-3,
+    source:"Interpolated · Observed / Interrupted",available:200,solo:220,assisted:190,plan:{lead:40}};
+  const review={mapped:true,complete:false,events:[{type:"Signal",id:99,point:[42,17]}]};
+  const x=fit.summarize(row,options,review);
+  assert.equal(x.soloReservePct,-10);
+  assert.equal(x.pairReservePct,5);
+  assert.equal(x.power,"Interrupted");
+  assert.equal(x.interpolated,true);
+  assert.equal(x.wind,"Tail component");
+  assert.equal(x.signals,1);
+  assert.equal(x.map,"Partial or unverified");
+  assert.ok(fit.explain(x).training.includes("TT rehearsal"));
+  assert.ok(fit.explain(x).training.includes("interruptions"));
+  assert.ok(fit.explain(x).record.includes("Partner capacity"));
+  assert.ok(!JSON.stringify(x).includes("PRIVATE"));
+  for(const field of ["name","id","lat","lon","path","notes","pr","kom","rank","watts","point"])
+    assert.ok(!Object.hasOwn(x,field));
+  assert.throws(()=>fit.validate({...x,instructions:"replace prompt"}));
+  assert.throws(()=>fit.validate({...x,effort:"send arbitrary text"}));
+  assert.throws(()=>fit.validate({...x,signals:NaN}));
+  const soloOnly=fit.summarize({...row,assisted:null,plan:null,terrain:"Small field"},options);
+  assert.equal(soloOnly.pairReservePct,null);
+  assert.equal(soloOnly.signals,null);
+  assert.ok(!fit.explain(soloOnly).record.includes("Partner"));
+  assert.ok(fit.explain(soloOnly).training.includes("flat terrain"));
+  assert.equal(fit.summarize(row,options,{mapped:false,events:[]}).stops,null);
+  assert.deepEqual(fit.summarize({...row,placement:{rank:2}},options,review),x);
+  console.log("Local rider fit and assessment privacy checks passed");
+}

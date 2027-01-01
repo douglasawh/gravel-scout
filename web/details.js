@@ -1,6 +1,62 @@
 "use strict";
 (()=>{
   const panel=$("analysis");
+  let version=0,controller;
+  function cancel(){
+    version++;controller?.abort();$("aiSend").disabled=true;
+  }
+  panel.addEventListener("close",cancel);
+  function prepare(s){
+    cancel();
+    const id=version,box=$("aiPanel"),button=$("aiSend"),reply=$("aiReply");
+    reply.textContent="";
+    const info={path:s.path};
+    document.dispatchEvent(new CustomEvent("assessmentMap",{detail:info}));
+    const facts=scoutFit.summarize(s,{
+      goal:$("fitGoal").value,effort:$("fitEffort").value,
+      preference:$("fitTerrain").value,position:$("position").value,
+      demo:isDemo(),wind:!!selectedWind
+    },info.summary);
+    const local=scoutFit.explain(facts);
+    $("fitRecord").textContent=local.record;
+    $("fitTraining").textContent=local.training;
+    $("aiPreview").textContent=scoutFit.instructions+"\n\n"+JSON.stringify(facts,null,2);
+    for(const key of ["fitGoal","fitEffort","fitTerrain"])$(key).onchange=()=>prepare(s);
+    async function connect(){
+      if(!box.open||version!==id)return;
+      const status=$("aiProvider");
+      status.textContent="Checking local server…";
+      try{
+        if(location.protocol!=="http:"||!["localhost","127.0.0.1"].includes(location.hostname))throw Error();
+        const res=await fetch("/api/assessment",{cache:"no-store",redirect:"error"});
+        if(!res.ok)throw Error();
+        const {provider,model}=await res.json();
+        if(id!==version)return;
+        if(!provider||!model)throw Error();
+        status.textContent=provider+" · "+model;
+        button.disabled=false;
+        button.onclick=async()=>{
+          if(id!==version||button.disabled||!box.open)return;
+          controller=new AbortController();
+          button.disabled=true;reply.textContent="Assessing…";
+          try{
+            const response=await fetch("/api/assessment",{method:"POST",signal:controller.signal,redirect:"error",
+              headers:{"Content-Type":"application/json","X-Scout":"1","X-Scout-Target":encodeURIComponent(provider+" "+model)},
+              body:JSON.stringify(facts)});
+            if(!response.ok)throw Error();
+            const result=await response.json();
+            if(id===version)reply.textContent=result.text;
+          }catch{
+            if(id===version)reply.textContent="Assessment unavailable. Check the model server and settings, then retry.";
+          }finally{if(id===version)button.disabled=false;}
+        };
+      }catch{
+        if(id===version)status.textContent="Start node assess.js with the model settings in README.md to enable this option.";
+      }
+    }
+    box.ontoggle=()=>{if(box.open)connect();};
+    if(box.open)connect();
+  }
   $("closeAnalysis").onclick=()=>panel.close();
   $("rankRows").addEventListener("click",e=>{
     if(e.target.dataset.analyze==null)return;
@@ -52,6 +108,9 @@
       (s.grade<0?"Downhill: braking and turns are not modeled. ":"")+
       (s.kom>3600?"Long effort: allow for fatigue, fueling and wind changes. ":"")+
       (p.custom?"Check any remaining example watts.":"Example power curve in use.");
+    $("fitEffort").selectedIndex=0;
+    $("aiPanel").open=false;
+    prepare(s);
     panel.showModal();
   });
   $("csv").onclick=()=>{

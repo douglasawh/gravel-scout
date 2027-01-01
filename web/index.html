@@ -226,10 +226,26 @@
 <div class="scroll"><table><thead><tr><th>Surface</th><th>Crr</th><th>Solo W</th><th>Solo time</th><th>Pair W</th><th>Pair time</th></tr></thead><tbody id="analysisRows"></tbody></table></div>
 <p>Watts are required to beat the selected record by one second. Times estimate your fastest steady effort under the selected wind. A dash means no estimate. Gravel scenarios vary the selected rolling resistance by −25% and +50%.</p>
 <p id="uncertainty"></p>
+<h3>Rider fit</h3>
+<div class="grid">
+<label>Goal<select id="fitGoal"><option>Record attempt</option><option>40 km TT preparation</option><option>Steady training</option></select></label>
+<label>Previous effort<select id="fitEffort"><option>Unknown</option><option>Never attempted</option><option>Incidental</option><option>During workout</option><option>Dedicated attempt</option><option>Race</option></select></label>
+<label>Terrain preference<select id="fitTerrain"><option>Prefer flat</option><option>Any terrain</option></select></label>
+</div>
+<p><strong>Record opportunity</strong> <span id="fitRecord"></span></p>
+<p><strong>Training fit</strong> <span id="fitTraining"></span></p>
+<details id="aiPanel">
+<summary>Optional model assessment</summary>
+<p id="aiProvider"></p>
+<p>Review the instructions and summary below before sending them to the configured model. Provider charges and retention may apply. Verify advice independently. Rankings stay local.</p>
+<pre id="aiPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<button type="button" id="aiSend" disabled>Send for assessment</button>
+<p id="aiReply" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+</details>
 <button id="closeAnalysis" class="primary">Close</button>
 </dialog>
 <script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
-<script src="analysis.js"></script><script src="details.js"></script>
+<script src="analysis.js"></script><script src="assessment.js"></script><script src="details.js"></script>
 <script src="curve.js"></script>
 </html>

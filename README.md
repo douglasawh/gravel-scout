@@ -42,6 +42,24 @@ podman run --rm --init -p 127.0.0.1:8080:8080 localhost/gravel-scout
 
 Only serve the web directory. Keep ride files and tokens outside it. The UI uses browser local storage with no telemetry or server database. Remote map tiles, roads and weather are opt-in. Switching browsers or origins gives you separate data. Export segments periodically. Rider and bike settings stay in your browser and are excluded from segment exports. The development server is intended for local use.
 
+## Rider fit and optional model assessment
+
+For a ranked cycling segment, open **Compare**. **Rider fit** runs locally with no key, including in the static site and existing container. The record assessment uses solo watts versus the active curve first. The training assessment separately considers terrain and the loaded map. Select **40 km TT preparation** to check the 20–45 km rehearsal range. A difficult record can still be a useful workout. The previous effort selector resets on each comparison. Placement alone does not imply spare power. Load a full road layer before comparing interruptions.
+
+To enable optional commentary, stop the static server and run the following from the repository with Node.js 22+ on the same computer as your browser. This example assumes a local OpenAI-compatible Chat Completions service. Replace the model name with one you have installed.
+
+```sh
+export SCOUT_LLM_BASE_URL=http://127.0.0.1:11434/v1
+export SCOUT_LLM_MODEL=llama3:latest
+node assess.js
+```
+
+Use [localhost:8080](http://localhost:8080) or your previous loopback hostname and port to preserve browser storage. Set `PORT` to override 8080. The server appends `/chat/completions` to the base URL. For remote services use HTTPS. Supply `SCOUT_LLM_API_KEY` through the server environment if required. Never put credentials in the URL, browser fields, repository or web directory. This single-user server listens only on IPv4 loopback. Keep it private.
+
+Expand **Optional model assessment** to check the provider, model, instructions and summary. Only **Send for assessment** triggers a model request. The summary includes broad distance and duration bands, modeled reserves, evidence labels, effort context, terrain and interruption counts. It omits names, exact times, leaderboards, notes, GPS, files, weight and raw power. Derived information can still be personal. Use a trusted provider and only data you may share. Provider charges and retention policies may apply. Responses are temporary plain text and never change rankings. Changing an input clears the response. A request already sent may still be processed.
+
+Run `node test_assess.js` for a loopback server test with a simulated model. No external provider is contacted.
+
 ## First shortlist
 
 1. Open **Rider & bikes**. Enter rider mass including kit, bike mass including bottles and gear, and best average watts by duration. Save a separate bike to compare setups. CdA is the combined drag area in square meters. Crr is a dimensionless rolling resistance coefficient.
