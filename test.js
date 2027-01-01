@@ -1105,3 +1105,46 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   }
   console.log("Departure comparison and repeat-pass checks passed");
 }
+
+{
+  const ev=require("./web/events"),minute=60000;
+  const start=new Date(2027,4,1,9).getTime();
+  const splits=[{km:20,speed:40,minutes:15}];
+  const clock=ev.rideClock(40,20,splits);
+  assert.equal(clock.elapsed,105*minute);
+  assert.equal(clock.stopped,15*minute);
+  assert.equal(clock.requiredFinalSpeed(105),40);
+  assert.equal(clock.requiredFinalSpeed(75),null);
+  assert.equal(ev.rideClock(60,20).requiredFinalSpeed(120),30);
+  assert.equal(clock.arrivalAt(20),60*minute);
+  assert.equal(clock.arrivalAt(30),90*minute);
+  assert.equal(clock.distanceAt(65*minute),20);
+  assert.equal(clock.distanceAt(85*minute),20+10*40/60);
+  const multiple=ev.rideClock(60,20,[...splits,{km:40,minutes:5,speed:10}]);
+  assert.equal(multiple.elapsed,230*minute);
+  assert.equal(multiple.stopped,20*minute);
+  assert.throws(()=>ev.rideClock(20,20,splits),/increasing/);
+  assert.throws(()=>ev.rideClock(60,20,[...splits,...splits]),/increasing/);
+  assert.throws(()=>ev.rideClock(60,20,[{km:5,minutes:-1,speed:10}]),/increasing/);
+  assert.throws(()=>ev.rideClock(60,20,[{km:5,minutes:5,speed:0}]),/increasing/);
+
+  // A closure happens entirely during the stop, between two sparse track points.
+  const points=[{lat:0,lon:0},{lat:0,lon:.4}],km=[0,40];
+  const event={lat:0,lon:.2,name:"Gate",start:start+63*minute,end:start+69*minute};
+  const opts={start,speed:20,splits,radius:50,buffer:0};
+  const hits=ev.conflicts(points,km,[event],opts);
+  assert.equal(hits.length,1);
+  assert.equal(hits[0].eta,event.start);
+  assert.equal(hits[0].km,20);
+  assert.equal(ev.conflicts(points,km,[event],{...opts,splits:[]}).length,0);
+  const outBack=[...points.slice(0,1),{lat:0,lon:.2},points[0]];
+  const events=[event,{...event,name:"Return",lon:.1,start:start+89*minute,end:start+91*minute}];
+  const rows=ev.compareStarts(outBack,[0,20,40],events,opts,60);
+  assert.deepEqual(rows[4].names,["Gate","Return"]);
+  for(const row of rows){
+    assert.equal(row.finish-row.departure,105*minute);
+    const direct=ev.conflicts(outBack,[0,20,40],events,{...opts,start:row.departure});
+    assert.deepEqual(row.names,direct.map(h=>h.event.name));
+  }
+  console.log("Split speeds, stops, turnaround conflicts and finish times passed");
+}

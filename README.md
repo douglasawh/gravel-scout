@@ -394,7 +394,15 @@ In **Rider & bikes** choose the Schwalbe 35 mm gravel or Continental GP5000 30 m
 
 ## Check events before a ride
 
-Open **Match RideWithGPS route / GPX**, load a route, then expand **Check events and closures along this route**. Set your departure in the device time zone and estimate average speed including stops. The initial settings flag passes within 500 m from one hour before an event until one hour after it ends. Change the time on the same day to compare departures without another search.
+Open **Match RideWithGPS route / GPX**, load a route, then expand **Plan pacing and check events and closures**. Enter your departure in the device time zone and your first leg’s moving speed.
+
+Use **Add checkpoint** to change pace or plan a stop. The first checkpoint defaults to halfway. Set the distance from the start, stop duration in minutes and speed for the next leg. Keep checkpoints in increasing distance order. Enter zero minutes for a speed change alone. Loading a different route or reloading the page clears checkpoints.
+
+Enter an optional elapsed goal in minutes to see the time margin and the moving speed needed on the last leg, rounded up to the next tenth of a km/h. This assumes you follow the earlier legs and stops as planned. Checkpoint times and finish estimates work offline without event data.
+
+### Event search
+
+The initial settings flag passes within 500 m from one hour before an event until one hour after it ends. Change the time on the same day to compare departures without another search.
 
 - **Search a city** with a personal [Ticketmaster Discovery API key](https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/). The browser sends the key, city, date window and paging parameters directly to Ticketmaster. The search covers event starts from the previous UTC day through two days after the selected date, up to 1,000 listings. Changing the city, date or route replaces the search. The app does not save the key or include it in backups.
 - **Add events manually** without a key or network connection. Use the venue or a road closure point and enter the affected times. For a parade or race, add each relevant crossing separately. Manual entries remain until cleared or reloaded.
@@ -405,7 +413,7 @@ After loading events, choose **Compare starts** to check departures at 15-minute
 
 If another time reduces the number of flagged passes, the suggested start minimizes that count and then the change to your schedule. Equally close options favor the earlier start. Select the suggested time or any other departure to update the ride. Comparisons reuse the loaded events locally without additional network requests.
 
-The check estimates the nearest point during each overlapping pass, including return legs. Matching uses local route geometry and constant speed. Missing end times use a three-hour estimate. Listings without start times or coordinates are skipped. A venue radius cannot predict specific road closures. Always check local traffic notices, especially for unticketed events and rides spanning multiple cities or days.
+The check estimates the nearest point during each overlapping pass, including return legs. Matching uses local route geometry, each leg’s speed and time spent at checkpoints. A conflict can occur while you are stopped. Missing end times use a three-hour estimate. Listings without start times or coordinates are skipped. A venue radius cannot predict specific road closures. Always check local traffic notices, especially for unticketed events and rides spanning multiple cities or days.
 
 ## Compare late-ride targets
 

@@ -238,14 +238,31 @@
 <label>Or upload GPX<input type="file" id="rwgpsGpxFile" accept=".gpx,application/gpx+xml"></label>
 </nav>
 <p id="rwgpsStatus" role="status">Paste a public RideWithGPS route URL or upload a GPX file offline. Zero Strava API scraping or LLM calls.</p>
-<details id="eventPanel"><summary>Check events and closures along this route</summary>
-<p>Load a route above. Enter times in your device’s time zone. Arrival estimates assume constant speed including stops. The buffer applies before and after each event.</p>
+<details id="eventPanel"><summary>Plan pacing and check events and closures</summary>
+<p>Load a route above. Enter times in your device’s time zone. Enter moving speeds and count each planned stop once. The first checkpoint starts halfway along the route. Adjust its distance to your actual turnaround or aid station. The buffer applies before and after each event.</p>
 <nav class="controls">
 <label>Ride departure<input type="datetime-local" id="eventDeparture"></label>
-<label>Average km/h<input type="number" id="eventSpeed" value="30" min="1" max="150" step="any"></label>
+<label>Initial speed · km/h<input type="number" id="eventSpeed" value="30" min="1" max="150" step="any"></label>
 <label>Venue radius · m<input type="number" id="eventRadius" value="500" min="1" max="10000"></label>
 <label>Buffer · min<input type="number" id="eventBuffer" value="60" min="0" max="720"></label>
 </nav>
+<section id="pacePlan" aria-label="Pacing plan">
+<template id="paceTemplate">
+<div class="paceStop">
+<label>Route km<input type="number" min="0" step="any"></label>
+<label>Stop · min<input type="number" min="0" max="720" value="0" step="any"></label>
+<label>Next leg · km/h<input class="nextSpeed" type="number" min="1" max="150" step="any"></label>
+<button type="button">Remove checkpoint</button>
+<output></output>
+</div>
+</template>
+<div id="paceRows"></div>
+<nav class="controls">
+<button type="button" id="paceAdd" disabled>Add checkpoint</button>
+<label>Elapsed goal · min (optional)<input id="paceGoal" type="number" min="1" step="any"></label>
+</nav>
+<p id="paceSummary" role="status"></p>
+</section>
 <p id="eventStatus" role="status">Load a GPX or RideWithGPS route first.</p>
 <ol id="eventHits"></ol>
 <section id="eventPlan" hidden aria-label="Compare departure times">
