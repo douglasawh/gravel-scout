@@ -186,14 +186,14 @@ function draw(){
   const current=activeProfile();
   $("strategyBadge").textContent="· "+$("position").value+" · CdA "+current.bikes[p.active].cda+
     " · pair ≥ "+current.pair.minMinutes+" min";
-  const options={exclude:$("excludeTerms").value,maxAthletes:$("maxRiders").valueAsNumber,query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
+  const options={rehearsal:$("ttRange").selectedIndex===1,maxTravel:$("maxTravel").valueAsNumber,exclude:$("excludeTerms").value,maxAthletes:$("maxRiders").valueAsNumber,query:$("query").value,status:$("state").value,requirement:$("requirement").value,sort:$("sort").value};
   const line=tripLine(),width=+$("widthKm").value,texture=$("texture").selectedIndex;
   const findRecord=recordIndex(data.records||[]),findTop=placementIndex(data.placements||[],"Ride");
   const reviewing=!line&&options.requirement==="Possible record";
   $("radius").disabled=!!line||reviewing;$("seeTrip").disabled=!line;
   $("tripBadge").textContent="· "+originPlace().name+" · "+$("corridor").selectedOptions[0].text+(line?" ± "+width+" km":"")+" · "+$("texture").value;
   const candidates = filterRows((isDemo()?demo:data.segments)
-    .map((s,i)=>estimate({...targetView(s,category),i,record:isDemo()?null:findRecord(s),placement:isDemo()?null:findTop(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
+    .map((s,i)=>estimate({...targetView(s,category),i,travel:isDemo()?null:scoutTravel.read(current.origin,s),record:isDemo()?null:findRecord(s),placement:isDemo()?null:findTop(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
     .filter(s=>texture!==2||s.texture==="Smooth")
     .filter(s=>!group||(s.kom&&s.kom>=current.pair.minMinutes*60))
     .filter(s=>(line?s.gap<=width:reviewing||s.dist<=radius) && (surface==="All"||surface===s.surface)
@@ -208,12 +208,15 @@ function draw(){
   });
   if(texture===1&&options.sort==="Reserve")rows.sort((a,b)=>
     Number(a.reserve==null)-Number(b.reserve==null)||Number(b.texture==="Smooth")-Number(a.texture==="Smooth"));
-  if(mode===0)rows.sort((a,b)=>Number(a.terrain==="Small field")-Number(b.terrain==="Small field"));
+  if(mode===0&&options.sort!=="Travel time")rows.sort((a,b)=>Number(a.terrain==="Small field")-Number(b.terrain==="Small field"));
   $("terrainSummary").textContent="· "+$("terrainMode").value+" · "+(candidates.length-rows.length)+" hidden";
   $("filterBadge").textContent="· "+options.status+" · "+options.sort+(options.requirement==="All"?"":" · "+options.requirement)+(options.query?" · search active":"");
   $("reserveHeading").textContent=options.sort==="Reserve"?"Reserve ↓":"Reserve";
   visible=rows;
   document.dispatchEvent(new Event("shortlist"));
+  $("refreshIds").disabled=isDemo()||!rows.some(s=>s.id);
+  if(options.rehearsal)$("filterBadge").textContent+=" · 20–45 km";
+  if(Number.isFinite(options.maxTravel))$("filterBadge").textContent+=" · ≤ "+options.maxTravel+" min travel";
   $("save").disabled=isDemo() || !data.segments.length;
   const top = rows.find(s=>s.reserve!=null);
   const partial=p.sources?.some(v=>v==="Example"||v==="Unverified"||v==="Estimated"||v==="Interrupted");
@@ -229,10 +232,10 @@ function draw(){
     rows.map(s=>'<circle cx="'+99*s.east/scale+'" cy="'+(-99*s.north/scale)+'" r="'+(s===top?8:4)+'" fill="'+(s===top?"#c4f16a":"#a1cabe")+'"><title>'+escapeText(s.name)+'</title></circle>').join("");
   $("rankRows").innerHTML=rows.map(s=>{
     const label=escapeText(s.name)+placementLabel(s.placement,s.kom)+(s.record?" · Possible record "+clock(s.record.seconds)+" ("+s.record.date+")":"")+
-      (s.gap==null?"":" · "+s.gap.toFixed(1)+" km off route")+(s.texture?" · "+s.texture:"")+(s.status?" · "+s.status:"");
+      (s.gap==null?"":" · "+s.gap.toFixed(1)+" km off route")+(s.texture?" · "+s.texture:"")+(s.status?" · "+s.status:"")+scoutTravel.label(s.travel);
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
     const reserve=s.outsideCurve?"Outside curve":s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
-    const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button>');
+    const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button> <button data-travel="'+s.i+'">Travel</button>');
     return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'% · '+s.terrain+(s.local?' · Local '+clock(s.local.seconds)+' ('+s.local.count+'×)':'')+(s.pr?' · PR '+clock(s.pr)+recordGap(s.pr,s.kom):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
       [s.km+" km",clock(s.kom)+(s.komSource==="strava"?"<span>Strava</span>":""),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available)+(s.source?"<span>"+escapeText(s.source)+"</span>":""),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
@@ -287,7 +290,18 @@ $("resultLinks").onpaste=e=>{
     $("resultLinks").value=links.join("\n");
   }
 };
+$("rankRows").addEventListener("click",e=>{
+  if(e.target.dataset.travel==null||isDemo())return;
+  const s=visible.find(row=>row.i===+e.target.dataset.travel);
+  if(s)scoutTravel.edit(originPlace(),s,draw);
+});
+$("refreshIds").onclick=()=>{
+  if(isDemo())return;
+  const ids=[...new Set(visible.map(s=>s.id).filter(Boolean))];
+  if(ids.length)downloadJSON(ids,"segment-ids.json");
+};
 function clearRefine(){
+  $("maxTravel").value="";
   $("query").value="";
   for(const el of document.querySelectorAll("#refine select"))el.selectedIndex=0;
 }

@@ -70,7 +70,7 @@
   }
   function openEditor(s){
     editing=s.sample?null:s.i;
-    for(const [k,v] of Object.entries({title:s.name.replace(/ \(Sample\)$/,""),km:s.km,lat:s.lat,lon:s.lon,grade:s.grade,record:s.kom?time(s.kom):""}))
+    for(const [k,v] of Object.entries({title:s.name.replace(/ \(Sample\)$/,""),terrain:s.terrain||"Unknown",km:s.km,lat:s.lat,lon:s.lon,grade:s.grade,record:s.kom?time(s.kom):""}))
       form.elements.namedItem(k).value=v;
     get("editor").open=true;form.elements.namedItem("title").focus();
   }
@@ -82,29 +82,32 @@
     table.replaceChildren();get("runCount").textContent="";
     const pace=parseReference(get("reference").value);
     get("runLabel").textContent=origin().name+" · "+saved.length+" saved";
-    if(!pace||!get("runRadius").checkValidity()){
+    const trailText=get("trailReference").value.trim(),trailPace=parseReference(trailText);
+    if(!pace||(trailText&&!trailPace)||!get("runRadius").checkValidity()||!get("runTravelLimit").checkValidity()){
       get("runTitle").textContent="Check pace and radius";
-      get("runSummary").textContent="Enter m:ss per kilometer and a positive radius.";return;
+      get("runSummary").textContent="Check both pace fields, radius and travel minutes.";return;
     }
-    const rows=saved.concat(get("samples").checked?japanSampleRuns:[])
-      .map((s,i)=>estimateRun({...s,i},origin(),pace))
-      .filter(s=>s.dist<=get("runRadius").valueAsNumber)
-      .sort((a,b)=>(b.reserve??-Infinity)-(a.reserve??-Infinity)||a.dist-b.dist);
+    const rows=runShortlist(saved.map(s=>({...s,travel:scoutTravel.read(origin(),s)}))
+      .concat(get("samples").checked?japanSampleRuns:[]),origin(),{
+        pace,trailPace,radius:get("runRadius").valueAsNumber,terrain:get("runTerrain").value,
+        maxTravel:get("runTravelLimit").valueAsNumber,sort:get("runSort").value
+      });
     const top=rows.find(s=>s.reserve!=null);
     const fmt=v=>formatPace(v,unit);
     get("runTitle").textContent=top?.name||(rows.length?"Add a course record":"No starts in range");
-    get("runSummary").textContent=(top?"Beat "+time(top.kom)+" at "+fmt(top.paceSecPerKm)+" · ":"")+"Reference "+fmt(pace);
-    get("runCount").textContent=rows.length+" starts in range · "+(saved.length-rows.filter(s=>!s.sample).length)+" saved outside radius";
+    get("runSummary").textContent=(top?"Beat "+time(top.kom)+" at "+fmt(top.paceSecPerKm)+" · ":"")+"Reference "+fmt(top?.refSecPerKm??pace);
+    get("runCount").textContent=rows.length+" starts in range · "+(saved.length-rows.filter(s=>!s.sample).length)+" saved outside filters";
     for(const s of rows){
       const row=table.insertRow(),link=document.createElement("a");
       link.href="https://www.openstreetmap.org/?mlat="+s.lat+"&mlon="+s.lon+"#map=16/"+s.lat+"/"+s.lon;
-      link.target="_blank";link.rel="noreferrer";link.textContent=s.name+" · "+s.dist.toFixed(1)+" km away";
+      link.target="_blank";link.rel="noreferrer";link.textContent=s.name+" · "+s.dist.toFixed(1)+" km away · "+(s.terrain||"Unknown")+scoutTravel.label(s.travel);
       const start=row.insertCell();start.append(link);
       if(!s.sample)start.append(placementLabel(findRun(s),s.kom));
       for(const v of [s.km+" km",s.grade+"%",time(s.kom),fmt(s.paceSecPerKm),fmt(s.gapPaceSecPerKm),
          s.reserve==null?"—":s.reserve.toFixed(1)+"%"])row.insertCell().textContent=v;
       const actions=row.insertCell();
       button(actions,s.sample?"Use example":"Edit",()=>openEditor(s));
+      if(!s.sample)button(actions,"Travel",()=>scoutTravel.edit(origin(),s,drawRuns));
       if(!s.sample)button(actions,"Remove",()=>{
         if(confirm("Remove this run?"))try{save(saved.filter((_,i)=>i!==s.i));}catch(e){alert(e.message);}
       });
@@ -114,7 +117,7 @@
     e.preventDefault();
     try{
       const f=Object.fromEntries(new FormData(form)), next=saved.slice();
-      next[editing??next.length]={name:f.title.trim(),km:+f.km,grade:+f.grade,lat:+f.lat,lon:+f.lon,kom:parseTime(f.record)};
+      next[editing??next.length]={name:f.title.trim(),terrain:f.terrain,km:+f.km,grade:+f.grade,lat:+f.lat,lon:+f.lon,kom:parseTime(f.record)};
       save(next);
     }catch(err){alert(err.message);}
   };
@@ -132,6 +135,6 @@
     }catch(err){alert(err.message);}
     finally{e.target.value="";}
   };
-  for(const id of ["unit","samples","runRadius","reference"])get(id).oninput=drawRuns;
+  for(const id of ["unit","samples","runRadius","reference","trailReference","runTerrain","runTravelLimit","runSort"])get(id).oninput=drawRuns;
   drawRuns();
 })();

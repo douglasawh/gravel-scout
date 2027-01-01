@@ -23,6 +23,8 @@ function filterRows(rows,options){
     if(query&&![s.name,s.id,s.notes].some(v=>v&&String(v).toLowerCase().includes(query)))return false;
     if(excludeTerms.length&&isExcludedSegment(s,excludeTerms))return false;
     if(maxAthletes!=null&&s.athletes!=null&&s.athletes>maxAthletes)return false;
+    if(options.rehearsal&&(s.km<20||s.km>45))return false;
+    if(Number.isFinite(options.maxTravel)&&options.maxTravel>=0&&(!s.travel||s.travel.minutes>options.maxTravel))return false;
     if(options.status==="Active"&&["Held","Skip"].includes(s.status))return false;
     if(!["All","Active"].includes(options.status)&&options.status!==(s.status||"Scouting"))return false;
     if(options.requirement==="Possible record")return !!s.record;
@@ -35,6 +37,7 @@ function filterRows(rows,options){
   const criterion={
     "Reserve":s=>s.reserve==null?Infinity:-s.reserve,
     "Nearest":s=>s.dist,
+    "Travel time":s=>s.travel?.minutes??Infinity,
     "Closest to drive":s=>s.gap??s.dist,
     "Least riders":s=>s.athletes??Infinity,
     "Closest PR":s=>s.pr&&s.kom?Math.abs(s.pr-s.kom)/s.kom:Infinity,

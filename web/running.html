@@ -12,6 +12,10 @@
 <label>Radius · km<input type="number" min="0.1" max="20016" step="any" id="runRadius" value="15" required></label>
 <label>Display pace<select id="unit"><option value="km">min/km</option><option value="mi">min/mi</option></select></label>
 <label>Reference · m:ss/km<input id="reference" value="5:00" maxlength="5" required></label>
+<label>Terrain<select id="runTerrain"><option>All</option><option>Trail</option><option>Road</option><option>Unknown</option></select></label>
+<label>Trail reference · m:ss/km<input id="trailReference" placeholder="Optional" maxlength="5"></label>
+<label>Sort by<select id="runSort"><option>Reserve</option><option>Travel time</option></select></label>
+<label>Max travel · min<input id="runTravelLimit" type="number" min="0" max="1440" placeholder="Any"></label>
 <label class="inline"><input type="checkbox" id="samples" checked> Show example routes</label>
 </nav>
 <details id="runTravel">
@@ -31,6 +35,7 @@
 </nav>
 <p>Running remembers your selection here. Starts saved in Cycling are also available. Manage those on the cycling page.</p>
 </details>
+<p>For trails, enter a reference for similar footing on level ground. Without it, all runs use the main reference. Use Travel on a saved run to enter one-way minutes. A travel limit hides unknown times. Time spent getting there never changes your running pace.</p>
 <p>Example routes in Japan are approximate and have no verified course records. Check access and route details locally.</p>
 <details id="editor"><summary>Add or edit a running target</summary>
 <form id="runForm">
@@ -40,13 +45,14 @@
 <label>Latitude<input type="number" name="lat" min="-90" max="90" step="any" required></label>
 <label>Longitude<input type="number" name="lon" min="-180" max="180" step="any" required></label>
 <label>Average grade · %<input type="number" name="grade" value="0" min="-40" max="40" step="any" required></label>
+<label>Terrain<select name="terrain"><option>Unknown</option><option>Road</option><option>Trail</option></select></label>
 <label>Course record · seconds, m:ss or h:mm:ss<input name="record" maxlength="12"></label>
 </div>
 <button class="primary">Save run</button> <button type="button" id="cancelRun">Cancel</button>
 </form></details>
 <nav><strong id="runCount"></strong><div><button id="saveRuns">Export runs</button> <button id="loadRuns">Restore runs</button><input hidden type="file" accept=".json" id="runFile"></div></nav>
 <div class="scroll"><table><thead><tr><th>Start</th><th>Length</th><th>Grade</th><th>Record</th><th>Target pace</th><th>Flat equivalent</th><th>Reserve</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
-<p>Set a reference pace you can sustain for the distance. Positive reserve means the flat-equivalent target is slower than your reference. The model uses average grade and skips grades beyond ±8%. It ignores surface, wind, stops and duration-specific fatigue. Compare similar distances.</p>
+<p>Set a reference pace you can sustain for the distance. Positive reserve means the flat-equivalent target is slower than your reference. The model uses average grade and skips grades beyond ±8%. It does not estimate footing, wind, stops or duration-specific fatigue. Compare similar distances.</p>
 <p>Possible placements come from the Top 10 results list on the cycling page. Runs use separate local storage. Export them before clearing your browser. Map links open OpenStreetMap and share the selected coordinates.</p>
 </main>
 <script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script>

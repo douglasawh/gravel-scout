@@ -79,10 +79,11 @@ function parseReference(value){
 }
 function checkedRuns(rows){
   if(!Array.isArray(rows)||rows.length>5000)throw Error("Invalid running list.");
-  return rows.map(({name,km,lat,lon,grade,kom})=>{
+  return rows.map(({name,km,lat,lon,grade,kom,terrain})=>{
+    if(terrain!=null&&!["Unknown","Road","Trail"].includes(terrain))throw Error("Invalid running terrain.");
     const check=typeof module!=="undefined"?require("./model").validate:validate;
     check({name,km,lat,lon,grade,kom,surface:"Unknown"});
-    return {name,km,lat,lon,grade,kom};
+    return {name,km,lat,lon,grade,kom,...(terrain?{terrain}:{})};
   });
 }
 if(typeof module!=="undefined")Object.assign(module.exports,{parseReference,checkedRuns});
@@ -98,3 +99,13 @@ function runStarts(cycling,personal){
   });
 }
 if(typeof module!=="undefined")module.exports.runStarts=runStarts;
+
+function runShortlist(rows,origin,options){
+  const {pace,trailPace,radius,terrain,maxTravel,sort}=options;
+  return rows.map((s,i)=>estimateRun({...s,i},origin,s.terrain==="Trail"&&trailPace?trailPace:pace))
+    .filter(s=>s.dist<=radius&&(terrain==="All"||(s.terrain||"Unknown")===terrain))
+    .filter(s=>!Number.isFinite(maxTravel)||maxTravel<0||(s.travel&&s.travel.minutes<=maxTravel))
+    .sort((a,b)=>(sort==="Travel time"?(a.travel?.minutes??Infinity)-(b.travel?.minutes??Infinity):0)||
+      (b.reserve??-Infinity)-(a.reserve??-Infinity)||a.dist-b.dist);
+}
+if(typeof module!=="undefined")module.exports.runShortlist=runShortlist;

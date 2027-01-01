@@ -455,3 +455,34 @@ console.log("Top 10 record comparison checks passed");
   assert.deepEqual(fit.summarize({...row,placement:{rank:2}},options,review),x);
   console.log("Local rider fit and assessment privacy checks passed");
 }
+
+{
+  const {runShortlist,checkedRuns}=require("./web/running");
+  const {scoutTravel}=require("./web/trips");
+  const {filterRows}=require("./web/targets");
+  const origin={lat:45,lon:-93},sample={name:"Trail",lat:45.01,lon:-93,km:5,grade:0,kom:1651,terrain:"Trail"};
+  const entry={...sample,travel:{mode:"Transit",minutes:20}};
+  assert.equal(checkedRuns([entry])[0].terrain,"Trail");
+  assert.equal(checkedRuns([entry])[0].travel,undefined);
+  assert.throws(()=>checkedRuns([{...sample,terrain:"other"}]));
+  const opt={terrain:"All",pace:300,radius:15};
+  const a=runShortlist([sample],origin,opt)[0];
+  assert.ok(a.reserve>0);
+  assert.equal(runShortlist([entry],origin,opt)[0].reserve,a.reserve);
+  assert.equal(runShortlist([entry],origin,{...opt,maxTravel:19}).length,0);
+  assert.equal(runShortlist([entry],origin,{...opt,maxTravel:20}).length,1);
+  assert.equal(runShortlist([sample],origin,{...opt,maxTravel:20}).length,0);
+  assert.equal(runShortlist([entry],origin,{...opt,terrain:"Road"}).length,0);
+  const runs=runShortlist([{...sample,terrain:"Road"},entry],origin,{...opt,sort:"Travel time",trailPace:360});
+  assert.equal(runs[0].i,1);
+  assert.ok(runs[0].reserve<0);
+  assert.equal(runs[1].reserve,a.reserve);
+  assert.ok(scoutTravel.key(origin,sample)!==scoutTravel.key({...origin,lat:41},sample));
+  assert.equal(scoutTravel.label(entry.travel)," · Transit 20 min");
+  const opts={query:"",status:"All",requirement:"All",sort:"Travel time",rehearsal:true};
+  const targets=[{km:19.9},{km:20},{km:45,travel:entry.travel},{km:45.1}];
+  assert.deepEqual(filterRows(targets,opts).map(r=>r.km),[45,20]);
+  assert.deepEqual(filterRows(targets,{...opts,maxTravel:20}).map(r=>r.km),[45]);
+  assert.equal(filterRows(targets,{...opts,maxTravel:10}).length,0);
+  console.log("TT filter, trail running and transport separation checks passed");
+}

@@ -87,7 +87,15 @@ Choose **Import JSON / GPX**. Imported candidates start as Unknown. Follow each 
 
 Surface accepts Gravel, Road or Unknown. Optional id is a numeric Strava segment ID as a string. Use null for an unknown kom. Imports under 10 MB are supported.
 
+### Narrow the shortlist for a trip or training session
+
+For a 40 km time trial, select **Filter & sort targets → Distance → TT rehearsal · 20–45 km**. Keep Solo and the desired terrain filter. This range includes both endpoints and works independently of grade, surface, ability and record availability. To review longer efforts that could benefit from a partner, adjust the minimum duration under **Position & two-rider plan**. Select **40 km TT preparation** in Compare for the training assessment.
+
+On either shortlist, **Travel** saves a manual mode and door-to-start duration for the selected origin and destination coordinates in tab session storage. Allow for transfers and waiting. **Travel time** sorts known estimates first. A maximum travel time filters out unknowns. Geographic filters still apply, so widen your radius if needed. These estimates have no effect on power, pace or the two-rider crossover. Only enter distance physically ridden in **Approach ridden**. Travel estimates stay outside backups and model requests. Use **Forget** in the Travel dialog to remove an estimate.
+
 ### Batch lookup for cycling records
+
+For a focused refresh, apply your filters and use **Export visible IDs**. This exports just unique Strava IDs from visible saved targets in shortlist order. It skips rows without IDs. Keep the downloaded list unchanged while resuming a batch.
 
 Use **Match record & top-ten lists** to paste Strava segment links and choose **Export IDs for Strava lookup**. The export makes no status changes. Alternatively, use **Export segments** or a text file with one ID or Strava segment link per line. Names and screenshot times alone are insufficient for a lookup. Keep the files private.
 
@@ -346,6 +354,8 @@ Under **Rider & bikes**, optionally enter mFTP in watts and FRC in kJ together. 
 Open **Running** on the cycling page. Running starts at the active cycling location until you select a running start. Under **Find a starting point**, search by city or postal code, or save a named latitude and longitude offline. Lookup sends the search text to Open-Meteo. Choose the right region in the results, then adjust the radius. For example, search for Charlotte and select North Carolina. The same controls work for other destinations.
 
 Running remembers the chosen coordinates and up to 100 additional starts in this browser. These preferences are separate from the runs export. Cycling starts are available read-only in Running. Forgetting a running start keeps saved runs. Tokyo, Osaka and Kyoto are optional examples. The seven examples are illustrative, with unverified distances, grades and coordinates. They have no live records or IDs. **Use example** opens an editable copy. Verify the route and enter a current record before relying on the comparison. You can add other runs manually anywhere. Map links send start coordinates to OpenStreetMap when opened.
+
+Mark saved runs **Road**, **Trail** or **Unknown**. Choose Trail to narrow the list and optionally set a separate level-ground reference pace for similar trail conditions. Older entries remain Unknown until edited. The general pace is used when the trail reference is blank.
 
 Enter a reference pace in minutes and seconds per kilometer. The display toggle converts results to minutes per mile. To beat a record by one second, target seconds per km equal (record seconds − 1) / km. The flat equivalent divides target pace by 1 + 0.033 × uphill grade in percentage points or 1 + 0.015 × signed downhill grade. These are illustrative assumptions. Steeper than ±8% or missing a record leaves a run unranked. Reserve is 100 × (1 − reference pace / equivalent pace). A positive result suggests a feasible target if your reference is sustainable for that distance.
 

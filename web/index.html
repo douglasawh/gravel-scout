@@ -108,9 +108,12 @@
 <label>Find name, notes or ID<input type="search" id="query"></label>
 <label>Status<select id="state"><option>Active</option><option>All</option><option>Scouting</option><option>Priority</option><option>Held</option><option>Skip</option></select></label>
 <label>Power<select id="requirement"><option>All</option><option>In range</option><option>Solo viable</option><option>Needs group</option><option>Unranked</option><option>Possible record</option></select></label>
-<label>Sort by<select id="sort"><option>Reserve</option><option>Nearest</option><option>Closest to drive</option><option>Least riders</option><option>Closest PR</option><option>Shortest</option><option>Longest</option></select></label>
+<label>Sort by<select id="sort"><option>Reserve</option><option>Nearest</option><option>Travel time</option><option>Closest to drive</option><option>Least riders</option><option>Closest PR</option><option>Shortest</option><option>Longest</option></select></label>
+<label>Distance<select id="ttRange"><option>All</option><option>TT rehearsal · 20–45 km</option></select></label>
+<label>Max travel · min<input id="maxTravel" type="number" min="0" max="1440" placeholder="Any"></label>
 <button id="clearRefine">Reset</button>
 </nav>
+<p>Use Travel on a saved row to enter one-way time from this starting point. A travel limit hides unknown times. Travel time never adds kilometers to Approach ridden. The TT filter checks distance only. Review interruptions separately.</p>
 <p>Active hides segments marked Held or Skip. In range uses the selected attempt mode. Possible record checks all locations in radius mode. Needs group means the group estimate fits your curve but the solo estimate exceeds it.</p>
 </details>
 <details id="curvePanel">
@@ -204,7 +207,7 @@
 
 <p>Tiles send the viewed area to OpenStreetMap. Load visible roads sends a rounded bounding box to Overpass. Both are optional. Confirm access, surface, traffic and trail rules independently. Gray roads have no recognized surface.</p>
 </details>
-<nav><strong id="count"></strong><div><button id="upload">Import JSON / GPX</button> <button id="csv">Ranking CSV</button> <button id="save">Export segments</button></div></nav>
+<nav><strong id="count"></strong><div><button id="upload">Import JSON / GPX</button> <button id="csv">Ranking CSV</button> <button id="refreshIds" title="Download Strava IDs of filtered segments for batch.py">Export visible IDs</button> <button id="save">Export segments</button></div></nav>
 <input hidden type="file" id="file" accept=".json,.gpx">
 <div class="scroll"><table><thead><tr><th>Segment / start</th><th>Length</th><th id="recordHeading">KOM</th><th>Target pace</th><th>Solo</th><th>Pair</th><th>Available</th><th id="reserveHeading">Reserve ↓</th><th></th></tr></thead><tbody id="rankRows"></tbody></table></div>
 <p id="note"></p>

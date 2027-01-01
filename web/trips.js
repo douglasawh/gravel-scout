@@ -134,3 +134,49 @@ function bindPlaceSearch(input,search,box,choose){
   };
   input.onkeydown=e=>{if(e.key==="Enter")search.click();};
 }
+
+// One-way travel estimates are tab-local. No routing service or physical effort inference.
+const scoutTravel=(()=>{
+  const modes=["Transit","Rideshare","Drive","Walk","Bike","Run","Mixed"];
+  const key=(origin,s)=>"scout-travel:"+JSON.stringify([origin.lat,origin.lon,s.lat,s.lon]);
+  function read(origin,s){
+    try{
+      const value=JSON.parse(sessionStorage.getItem(key(origin,s)));
+      if(value&&modes.includes(value.mode)&&Number.isInteger(value.minutes)&&value.minutes>=0&&value.minutes<=1440)
+        return {mode:value.mode,minutes:value.minutes};
+    }catch{ /* Missing or inaccessible session storage */ }
+    return null;
+  }
+  function label(plan){
+    return plan?" · "+plan.mode+" "+plan.minutes+" min":"";
+  }
+  function edit(origin,s,redraw){
+    const plan=read(origin,s),dialog=document.createElement("dialog");
+    dialog.innerHTML='<form><h2>Travel to start</h2><p></p><label>Mode<select name="methodName"></select></label>'+
+      '<label>One-way minutes including waits<input name="minutes" type="number" min="0" max="1440" required></label>'+
+      '<p>Manual estimate for this pair of locations. Stored only in this browser tab. Set athletic approach separately.</p>'+
+      '<nav><button type="button">Cancel</button><button type="button">Forget</button><button class="primary">Save travel</button></nav></form>';
+    const form=dialog.querySelector("form");
+    form.querySelector("p").textContent=origin.name+" → "+s.name;
+    const [cancel,forget]=form.querySelectorAll("button");
+    const mode=form.elements.namedItem("methodName"),minutes=form.elements.namedItem("minutes");
+    for(const name of modes)mode.add(new Option(name,name));
+    mode.value=plan?.mode||modes[0];minutes.value=plan?.minutes??"";
+    cancel.onclick=()=>dialog.close();
+    forget.disabled=!plan;
+    function change(entry){
+      try{
+        const k=key(origin,s);
+        if(entry)sessionStorage.setItem(k,JSON.stringify(entry));
+        else sessionStorage.removeItem(k);
+      }catch{alert("Tab storage unavailable.");return;}
+      dialog.close();redraw();
+    }
+    forget.onclick=()=>change(null);
+    form.onsubmit=e=>{e.preventDefault();change({mode:mode.value,minutes:minutes.valueAsNumber});};
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog);dialog.showModal();
+  }
+  return {read,label,edit,key};
+})();
+if(typeof module!=="undefined")module.exports.scoutTravel=scoutTravel;
