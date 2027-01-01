@@ -21,7 +21,7 @@
       <span id="rideRouteTitle">No ride prepared</span>
     </div>
   </div>
-  <a class="nav-link" href="./index.html">Planner</a>
+  <a id="plannerLink" class="nav-link" href="./index.html">Planner</a>
 </header>
 
 <main class="ride-main">
@@ -30,15 +30,23 @@
     <button type="button" id="swReloadBtn">Reload</button>
   </div>
 
+  <section id="offlineCheck" class="offline-check" aria-label="Offline availability">
+    <div role="status">
+      <strong id="offlineTitle">Checking offline access…</strong>
+      <span id="swStatus">Checking app files and saved ride</span>
+    </div>
+    <button type="button" class="btn-small" id="checkOffline">Check</button>
+  </section>
+
   <p id="eventWarningBanner" class="banner banner-warn" role="alert">
     Event data unavailable offline · route clearance is not verified.
   </p>
 
   <p id="offRouteBanner" class="banner banner-danger" role="alert" hidden>
-    Off route reported · pacing estimates are paused from assuming you are on track. Use your GPX/map to rejoin before relying on ETA.
+    Off route · estimates assume the planned route. Check your map and rejoin before relying on the finish time.
   </p>
 
-  <section id="rideHero" class="hero-panel" aria-label="Live pacing summary">
+  <section id="rideHero" tabindex="-1" class="hero-panel" aria-label="Live pacing summary">
     <div id="emptyRideState" class="empty-state">
       <h1>No ride prepared</h1>
       <p>Load a local GPX file (and optional pacing JSON) under <strong>Prepare for offline use</strong> below. No date, location permission, or sign-in required.</p>
@@ -126,6 +134,7 @@
     <p id="rmError" class="inline-error" role="alert" hidden></p>
 
     <div class="btn-row">
+      <button type="button" id="viewPacing" class="btn-primary" disabled>View pacing</button>
       <button type="button" id="rmClearBtn" class="btn-secondary">Clear progress</button>
     </div>
   </section>
@@ -135,7 +144,8 @@
     <p class="hint">Saves only the selected route and validated pacing settings on this device. Your original GPX and pacing JSON stay usable for recovery.</p>
 
     <p id="storageStatusBanner" class="status-pill" role="status">Checking device storage…</p>
-    <p id="swStatus" class="hint"></p>
+    <button type="button" id="installRide" class="btn-secondary" hidden>Install Ride Mode</button>
+    <p class="hint" id="installHint">On Android, open the browser menu and choose Install app or Add to Home screen. Reopen it in airplane mode before leaving.</p>
 
     <label class="field">
       Route label (optional)
@@ -174,7 +184,7 @@
     <p id="prepStatus" class="hint" role="status"></p>
 
     <div class="btn-row">
-      <button type="button" id="prepSaveBtn" class="btn-primary" disabled>Save for offline use</button>
+      <button type="button" id="prepSaveBtn" class="btn-primary" disabled>Save on device</button>
       <button type="button" id="forgetRideBtn" class="btn-danger" hidden>Forget ride</button>
     </div>
   </details>
@@ -186,7 +196,7 @@
   </section>
 
   <footer class="ride-footer">
-    <span id="connStatus">Offline-ready static shell · manual elapsed mode</span>
+    <span id="connStatus">Manual elapsed mode</span>
   </footer>
 </main>
 

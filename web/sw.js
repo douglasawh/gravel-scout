@@ -3,7 +3,8 @@
 // NEVER blanket-cache: API responses, keys, OAuth requests, location data,
 // model requests, event queries, and private files are excluded by design.
 const CACHE_PREFIX = "gravel-scout-shell-";
-const CACHE_NAME = CACHE_PREFIX + "v1";
+const SCOPE_PREFIX = CACHE_PREFIX + encodeURIComponent(self.registration.scope) + "-";
+const CACHE_NAME = SCOPE_PREFIX + "v2";
 
 const SHELL_FILES = [
   "./ride.html",
@@ -68,14 +69,35 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .filter((key) => key.startsWith(SCOPE_PREFIX) && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     )
   );
 });
 
+async function checkShell(repair) {
+  const cache = await caches.open(CACHE_NAME);
+  const missing = [];
+  for (const url of SHELL_URLS) {
+    const response = await cache.match(url.href);
+    if (!response?.ok) missing.push(url.href);
+  }
+  // Only a user-initiated repair may fetch assets. Never fetch ride data.
+  if (repair && missing.length) {
+    await cache.addAll(missing.map(url => new Request(url, {cache: "reload", redirect: "error"})));
+    return checkShell(false);
+  }
+  return missing.length === 0;
+}
+
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "CHECK_SHELL" && event.ports[0]) {
+    event.waitUntil(checkShell(event.data.repair === true)
+      .catch(() => false)
+      .then(ready => event.ports[0].postMessage({ready})));
+    return;
+  }
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }

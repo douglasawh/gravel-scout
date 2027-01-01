@@ -1,5 +1,7 @@
 # Gravel Scout
 
+**Pull requests are welcome!** I’d love your help improving Gravel Scout. Bug fixes, new features, tests, and documentation changes are all welcome. [See how to contribute](#contributing).
+
 Model commentary in Compare is restricted to fictional demos. Saved segments use local fit only. The separate optional screenshot parser accepts manually uploaded images only. Keep API keys on your server.
 
 Compare solo and group-assisted Strava KOM targets, from a flying sprint to eight hours with the starting curve. Start with a North Loop, Minneapolis search and a configurable titanium Otso Warakin. No previous attempt, server account or API key is needed to use the planner.
@@ -16,6 +18,7 @@ The reference model starts at 237 W mFTP, 19.9 kJ FRC, 922 W Pmax and 43:25 TTE 
 
 | Goal | Start here |
 | --- | --- |
+| Use Ride Mode offline on Android | [Private setup over USB](#private-android-setup-over-usb) |
 | Find gravel without a Strava token | [OpenStreetMap search](#start-from-gravel-roads-without-an-account) |
 | Search locally across a wider area | [Regional OSM extract](#wider-offline-search-with-a-regional-extract) |
 | Check a route or import starred segments | [GPX and Strava imports](#additional-imports) · [Local sign-in](#optional-local-strava-sign-in) |
@@ -145,11 +148,37 @@ Higher reserve ranks first. A 10% reserve means the model needs 90% of your esti
 
 The default model assumes still air, a rolling start and constant average grade. It omits acceleration, entry speed, corners, elevation changes, weather, fatigue and gravel variability. Expect especially large errors for short sprints and rolling courses. Test sensitivity to Crr and draft before drawing conclusions.
 
+## Contributing
+
+Found a bug or have an improvement in mind? Fork the repository, make your changes on a branch, and [open a pull request](https://github.com/douglasawh/gravel-scout/compare) against `main`. For a larger idea, feel free to [start a discussion in an issue](https://github.com/douglasawh/gravel-scout/issues/new) first.
+
+In your PR, explain what changed, why it helps, and how you tested it. For a mobile fix, include the browser and screen size if you know them. Small fixes and first-time contributions are welcome.
+
+Please use synthetic data for tests and screenshots. Keep credentials, personal routes, workout files, and Strava API data out of commits, issues, PRs, and CI logs. Never send Strava API data to an LLM.
+
 ## Development
 
-Run `node test.js` and `python3 -m unittest`. For the optional browser test, install Playwright, osmium and fitdecode in a virtual environment, run `python -m playwright install chromium` and then `python smoke.py` and `python map_smoke.py`. These browser tests use synthetic data and intercept external requests. The CI container check serves the UI on loopback and confirms that Python source stays outside the document root.
+Run the core checks from the repository root.
 
-Licensed under AGPL-3.0-only. Contributions should keep credentials and athlete data local.
+```sh
+node test.js
+node test_assess.js
+python3 -m unittest -v
+```
+
+For browser changes, use a Python virtual environment and run the same browser checks as CI.
+
+```sh
+python3 -m pip install playwright osmium fitdecode
+python3 -m playwright install chromium
+python3 smoke.py
+python3 map_smoke.py
+python3 offline_ride_smoke.py
+```
+
+The browser tests use synthetic data. The offline test restarts Chromium with the server stopped. The CI container check serves the UI on loopback and confirms that Python source stays outside the document root.
+
+Licensed under AGPL-3.0-only.
 
 ## Map and OpenStreetMap surfaces
 
@@ -451,10 +480,22 @@ Route preferences stay in local browser storage. Reset restores full fatigue and
 Open `ride.html` (or choose **Ride Mode ↗** from the planner header) for a single-column, high-contrast mobile view designed for offline checks at stops without calendar dates, location permissions, or sign-in.
 
 - **Install on Android:** Serve `web/` over HTTPS (or `http://127.0.0.1:8080` for local testing). Open `ride.html` in Chrome or Edge on Android, open the browser menu, and choose **Add to Home screen** or **Install app**. The manifest and service worker use relative paths (`./`), so self-hosting under a subdirectory works without changing the source.
-- **Prepare for offline use:** Under **Prepare for offline use**, load a local `.gpx` file and optional `scout-pacing-1` JSON (verified locally via SHA-256 track fingerprint). Tap **Save for offline use** to store only the selected route and validated pacing settings in an isolated IndexedDB store (`gravel-scout-offline-ride-v1`), separate from `web/storage.js` backups. Use **Forget ride** to clear both the saved ride and any optional recovery entry.
+- **Prepare for offline use:** Under **Prepare for offline use**, load a local `.gpx` file and optional `scout-pacing-1` JSON (verified locally via SHA-256 track fingerprint). Tap **Save on device** to store only the selected route and validated pacing settings in an isolated IndexedDB store (`gravel-scout-offline-ride-v1`), separate from `web/storage.js` backups. Use **Forget ride** to clear both the saved ride and any optional recovery entry.
 - **Allowlist-only Service Worker (`web/sw.js`):** Caches only an explicit list of static Ride Mode app-shell files. Never blanket-caches API responses, keys, OAuth requests, location data, model requests, event queries, or private GPX/JSON files. Updates wait in the background instead of force-reloading an active ride.
 - **Progress & privacy:** Actual ride progress stays in memory by default. An opt-in toggle saves progress on the device for crash recovery and clears it immediately when unchecked. Ride Mode displays an explicit warning whenever event data is unavailable or stale offline and never implies a route is clear without verified closures.
 - **Platform-agnostic pacing math (Garmin independence):** Core pacing calculations in `web/events.js` and `web/ride-metrics.js` are pure JavaScript with zero DOM, IndexedDB, or Service Worker dependencies. Any future Garmin Connect IQ integration remains completely independent of the Android PWA implementation.
+
+### Private Android setup over USB
+
+1. On a trusted computer, install [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools). Connect one Android phone by USB, enable USB debugging and authorize only that computer.
+2. From the repository root run `python3 ride_server.py --usb`. This serves static web assets on the computer's loopback address and forwards port 8741 over USB. No public deployment or Wi-Fi listener is needed.
+3. Open **http://localhost:8741/ride.html** in Chrome on the phone. Use **Install Ride Mode** if offered or the browser's home screen option. Use the same browser, hostname and port on future visits to keep the same local storage.
+4. Select your GPX and optional pacing file **on the phone**. Nothing is synced from the desktop planner. Tap **Save on device**. Wait for **Ready offline**. The check verifies the app cache and the saved ride. It does not verify route access, closures or event schedules.
+5. Press Ctrl+C to stop the server and remove the forwarding rule. Disconnect USB and disable USB debugging. Enable airplane mode, close and reopen Ride Mode and verify your route and pacing before leaving. Keep the GPX separately in case Android clears browser storage.
+
+If app files are missing, reconnect to the original server and tap **Repair**. That button restores missing static files only. To recover a missing ride, import your GPX again. If an update is waiting, save your progress before reloading.
+
+Without `adb`, run `python3 ride_server.py` and use [Chrome DevTools USB port forwarding](https://developer.chrome.com/docs/devtools/remote-debugging/local-server) from phone port 8741 to `127.0.0.1:8741`. Remove the forwarding rule in DevTools when finished. Existing HTTPS installations can use the same offline checks without USB.
 
 ### Import TrainingPeaks events (.ics / tp-events.json)
 
