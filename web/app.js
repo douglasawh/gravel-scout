@@ -544,6 +544,7 @@ $("file").onchange=async e=>{
         .map(([key])=>Number(key));
       const times=[...new Set([...previous,...extra])].sort((a,b)=>a-b);
       if(!extra.length||times.length>100)throw Error("Check power durations and values.");
+      const incoming=importedPowerSources(items,extra);
       const indices=times.map(t=>previous.indexOf(t));
       editRider({...p,seconds:times,watts:indices.map(i=>p.watts[i]),
         sources:indices.map(i=>p.sources?.[i]||(p.custom?"Unverified":"Example"))});
@@ -551,7 +552,7 @@ $("file").onchange=async e=>{
       const title=document.createElement("summary");
       title.textContent="Compare power with saved profile";
       const header=table.insertRow();
-      for(const label of ["Duration","Saved W","Prior source","Incoming W","Change W"]){
+      for(const label of ["Duration","Saved W","Prior source","Incoming W","Incoming source","Change W"]){
         const th=document.createElement("th");th.textContent=label;header.append(th);
       }
       const scroll=document.createElement("div");
@@ -563,13 +564,13 @@ $("file").onchange=async e=>{
         const row=table.insertRow(),hasIncoming=extra.includes(t);
         const change=hasIncoming&&prior!=null?Math.round((w-prior)*10)/10:null;
         for(const value of [clock(t),prior??"—",prior==null?"—":(p.sources?.[indices[i]]||(p.custom?"Unverified":"Example")),
-            hasIncoming?w:"Kept",change==null?"—":(change>0?"+":"")+change])
+            hasIncoming?w:"Kept",incoming.get(t)??"—",change==null?"—":(change>0?"+":"")+change])
           row.insertCell().textContent=value;
         if(hasIncoming){
           form.elements["w"+i].value=w;
           form.elements["w"+i].dataset.imported=String(w);
-          if(items.estimated===true)form.elements["w"+i].dataset.source="Estimated";
-          form.elements["source"+i].options[0].text=(items.estimated?"Estimated":"Imported")+" · auto";
+          form.elements["w"+i].dataset.source=incoming.get(t);
+          form.elements["source"+i].options[0].text=incoming.get(t)+" · auto";
           count++;
         }
       });

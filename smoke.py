@@ -174,11 +174,12 @@ with sync_playwright() as api:
     page.reload()
     assert "Sample curve" in page.text_content("#lead"), page.text_content("#lead")
     assert page.locator("#curveInputs div").count()==4
-    upload({"wattsBySecond":{"18000":180,"21600":180,"28800":160}})
+    upload({"wattsBySecond":{"18000":180,"21600":180,"28800":160},"interruptedSeconds":[28800]})
+    assert "Interrupted" in page.text_content("#fields details table")
     page.get_by_role("button", name="Save changes").click()
     page.reload()
     assert page.locator("#curveInputs div").count()==7
-    assert "160 W" in page.text_content("#curveInputs")
+    assert "160 W · Interrupted" in page.text_content("#curveInputs")
     page.click("#terrain summary")
     page.select_option("#collection","demo")
     page.select_option("#terrainMode","Flat only")

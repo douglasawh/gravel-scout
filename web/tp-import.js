@@ -108,4 +108,12 @@ function parseWorkoutsCsv(text){
   };
 }
 
-if(typeof module!=="undefined")module.exports={parseCsvRows,parseMetricsCsv,parseWorkoutsCsv};
+function importedPowerSources(items, durations){
+  const flags=items.interruptedSeconds===undefined?[]:items.interruptedSeconds;
+  if(!Array.isArray(flags)||flags.some(t=>!durations.includes(t)))
+    throw Error("Interrupted durations must match incoming power values.");
+  const paused=new Set(flags);
+  return new Map(durations.map(t=>[t,paused.has(t)?"Interrupted":items.estimated===true?"Estimated":"Imported"]));
+}
+
+if(typeof module!=="undefined")module.exports={importedPowerSources,parseCsvRows,parseMetricsCsv,parseWorkoutsCsv};

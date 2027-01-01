@@ -723,6 +723,13 @@ assert.equal(resolveSurfaceCrr("hardpack_gravel",0.005),0.0055);
 assert.equal(resolveSurfaceCrr("loose_gravel",0.005),0.008);
 assert.equal(resolveSurfaceCrr("rough_mud",0.005),0.011);
 
+const importedLabels=tp.importedPowerSources({interruptedSeconds:[28800]},[5,28800]);
+assert.equal(importedLabels.get(5),"Imported");
+assert.equal(importedLabels.get(28800),"Interrupted");
+assert.equal(tp.importedPowerSources({},[60]).get(60),"Imported");
+assert.equal(tp.importedPowerSources({estimated:true},[60]).get(60),"Estimated");
+assert.throws(()=>tp.importedPowerSources({interruptedSeconds:[30]},[60]),/Interrupted durations/);
+assert.throws(()=>tp.importedPowerSources({interruptedSeconds:"60"},[60]),/Interrupted durations/);
 const csvRows=tp.parseCsvRows('\uFEFF"Timestamp","Type","Value"\r\n"2026-10-01","Weight Kilograms","85.5"\r\n"2026-12-01","Weight, ""note""","84.0"\n');
 assert.equal(csvRows.length,3);
 assert.equal(csvRows[2][1],'Weight, "note"');

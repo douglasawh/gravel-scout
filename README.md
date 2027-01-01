@@ -124,7 +124,7 @@ python3 -m venv .venv
 .venv/bin/python power.py --coverage /path/to/cycling-files > curve.json
 ```
 
-The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. The two-minute peak uses a continuous 120-second window.
+The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. For each duration, the highest continuous average across all files wins. If no continuous effort qualifies, the export uses an elapsed-time average with missing seconds counted as zero. The JSON lists these durations in `interruptedSeconds` so the import preview and saved profile label them **Interrupted**. Re-export older files to recover missing labels.
 
 Import the resulting JSON and open **Compare power with saved profile** to check each incoming wattage, difference and previous source before saving. A change against an interrupted or estimated point is not evidence of a fitness change. Cancel to keep the original curve. Only peak watts by duration leave the script. It counts zero watts, breaks windows on gaps or missing power and never joins rides. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
 
