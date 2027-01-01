@@ -1178,3 +1178,31 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   assert.throws(()=>checkedPacing({...plan,format:"other"},"test",10),/pacing JSON/);
   console.log("Pacing file validation and privacy checks passed");
 }
+
+{
+  const {progressAt,rideClock,parseElapsed,conflicts}=require("./web/events");
+  const minute=60000;
+  const clock=rideClock(60,20,[{km:20,minutes:15,speed:40},{km:40,minutes:5,speed:20}]);
+  assert.equal(parseElapsed("25:01:02"),(25*3600+62)*1000);
+  assert.throws(()=>parseElapsed("1:60"),/elapsed/);
+  assert.throws(()=>progressAt(clock,61,minute,false,180),/distance/);
+  const arrival=progressAt(clock,20,parseElapsed("1:10"),false,180);
+  assert.equal(arrival.delta,10*minute);
+  assert.equal(arrival.stops,20*minute);
+  assert.equal(arrival.finish,180*minute);
+  assert.equal(arrival.required,40/1.5);
+  const leaving=progressAt(clock,20,85*minute,true,180);
+  assert.equal(leaving.stops,5*minute);
+  assert.equal(leaving.finish,arrival.finish);
+  assert.equal(leaving.required,arrival.required);
+  assert.equal(progressAt(clock,30,90*minute,false,null).goal,null);
+  assert.equal(progressAt(clock,20,160*minute,false,180).required,null);
+  assert.equal(progressAt(clock,60,190*minute,false,180).finish,190*minute);
+  const event={lat:0,lon:.2,start:65*minute,end:70*minute};
+  const points=[{lat:0,lon:0},{lat:0,lon:.6}];
+  const options={clock,start:0,radius:100,buffer:0,minElapsed:60*minute};
+  assert.equal(conflicts(points,[0,60],[event],options).length,1);
+  assert.equal(conflicts(points,[0,60],[event],{...options,minElapsed:75*minute}).length,0);
+  assert.equal(conflicts(points,[0,60],[event],{...options,start:11*minute}).length,0);
+  console.log("Actual ride progress, goal pace and remaining events passed");
+}

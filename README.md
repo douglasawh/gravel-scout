@@ -400,6 +400,14 @@ Use **Add checkpoint** to change pace or plan a stop. The first checkpoint defau
 
 Enter an optional elapsed goal in minutes to see the time margin and the moving speed needed on the last leg, rounded up to the next tenth of a km/h. This assumes you follow the earlier legs and stops as planned. Checkpoint times and finish estimates work offline without event data.
 
+### Check progress during a ride
+
+When stopped, open **Check progress during a ride**. Select a checkpoint or enter kilometres from the start of the loaded route. Enter elapsed time including stops as hours and minutes or hours, minutes and seconds. For example, `2:05` means two hours and five minutes. At a planned stop, use the arrival time or select **Leaving now** and enter the departure time to avoid counting the stop twice.
+
+The projected finish assumes you resume the planned speeds and keep the remaining stops. The required speed is the average moving speed over the rest of the route after subtracting those stops from your goal time. Neither calculation needs a calendar date or GPS.
+
+If a departure and events are loaded, the progress panel shifts arrival estimates and checks the remaining route against those events locally. The original schedule, departure comparisons and exported ride sheets remain unchanged. Use **Clear progress** to remove the readings. Applying another pacing file or loading another route also clears them.
+
 ### Reuse a pacing plan without dates
 
 Choose **Save pacing JSON** to download a local file with your initial speed, elapsed goal, checkpoint distances, stops and next-leg speeds. It leaves out departure dates and times, coordinates, city and event details, free-text names, file names and API keys. A track fingerprint lets the app compare the ordered points locally. Someone with a copy of the same route could recognize it, so keep the file private.

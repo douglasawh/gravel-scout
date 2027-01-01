@@ -41,6 +41,15 @@ with sync_playwright() as api:
     ep.fill("#eventSpeed", "20")
     ep.fill("#paceGoal", "120")
     ep.fill(".cueLabel", "Private stop")
+    ep.click("#rideProgress summary")
+    ep.select_option("#progressAt", "20")
+    ep.fill("#progressTime", "1:10")
+    assert "0:10:00 behind plan" in ep.inner_text("#progressResult")
+    assert "0:15:00 remaining stop time" in ep.inner_text("#progressResult")
+    ep.check("#progressLeaving")
+    assert "0:05:00 ahead of plan" in ep.inner_text("#progressResult")
+    assert "0:00:00 remaining stop time" in ep.inner_text("#progressResult")
+    assert "24.1 km/h" in ep.inner_text("#progressResult")
     with ep.expect_download() as pacing_download:
         ep.click("#paceSave")
     pacing = pacing_download.value
@@ -60,6 +69,7 @@ with sync_playwright() as api:
     ep.click("#paceApply")
     assert ep.input_value("#eventSpeed") == "20"
     assert ep.input_value(".cueLabel") == ""
+    assert ep.input_value("#progressTime") == ""
     assert ep.input_value("#eventDeparture") == "2027-04-01T08:30"
     # A translated route of equal length must not inherit stops.
     ep.set_input_files("#rwgpsGpxFile", {"name":"loop.gpx","mimeType":"application/gpx+xml",
@@ -100,6 +110,15 @@ with sync_playwright() as api:
     ep.click("#eventSearch")
     ep.wait_for_selector("#eventHits li")
     assert ep.locator("#eventHits li").count() == 2
+    ep.click("#rideProgress summary")
+    ep.fill("#progressKm", "20")
+    ep.fill("#progressTime", "0:45:00")
+    assert "Potential conflicts ahead · 1" in ep.inner_text("#progressResult")
+    assert ep.locator("#eventHits li").count() == 2
+    ep.fill("#progressTime", "9:00")
+    assert "Potential conflicts ahead · 0" in ep.inner_text("#progressResult")
+    ep.click("#progressClear")
+    assert not ep.inner_text("#progressResult")
     assert "3 h assumed" in ep.inner_text("#eventHits")
     assert "1 missing" in ep.inner_text("#eventSource")
     assert ep.locator("#departureRows tr").count() == 17
@@ -120,7 +139,7 @@ with sync_playwright() as api:
     assert "0 potential conflicts" in ep.inner_text("#eventStatus")
     ep.fill("#eventDeparture", "2027-04-01T08:30")
     assert ep.locator("#eventHits li").count() == 1
-    ep.click("#eventPanel details:not(#rideSheet) > summary")
+    ep.click("#eventPanel details:not(#rideSheet):not(#rideProgress) > summary")
     for field, value in (("Name", "Street closure"), ("Lat", "0"), ("Lon", "0.09"),
                          ("Start", "2027-04-01T08:00"), ("End", "2027-04-01T09:00")):
         ep.fill("#event" + field, value)

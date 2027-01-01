@@ -263,6 +263,19 @@
 <label>Elapsed goal · min (optional)<input id="paceGoal" type="number" min="1" step="any"></label>
 </nav>
 <p id="paceSummary" role="status"></p>
+<details id="rideProgress" hidden>
+<summary>Check progress during a ride</summary>
+<p>While stopped, enter distance along this route and total elapsed time including stops. Estimates use the planned speeds and remaining stops. This check stays in the tab and does not change the original plan or exports.</p>
+<nav class="controls">
+<label>Location<select id="progressAt"></select></label>
+<label>Route km<input id="progressKm" type="number" min="0" step="any" autocomplete="off"></label>
+<label>Elapsed · h:mm:ss<input id="progressTime" type="text" placeholder="2:05:30" maxlength="10" autocomplete="off"></label>
+<button type="button" id="progressClear">Clear progress</button>
+</nav>
+<label id="progressStop" hidden><input type="checkbox" id="progressLeaving" autocomplete="off"> Leaving now · stop already included in elapsed time</label>
+<div id="progressResult" role="status"></div>
+</details>
+
 <nav class="controls">
 <button id="paceSave" type="button" disabled>Save pacing JSON</button>
 <label>Reopen pacing JSON<input type="file" id="paceLoad" accept=".json,application/json" disabled></label>

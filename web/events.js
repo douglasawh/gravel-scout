@@ -40,6 +40,30 @@ const rideEvents=(()=>{
     return {legs,elapsed:begin,stopped,distanceAt,arrivalAt,requiredFinalSpeed};
   }
 
+  function parseElapsed(value){
+    const m=/^(\d{1,4}):([0-5]\d)(?::([0-5]\d))?$/.exec(value.trim());
+    if(!m)throw Error("Use elapsed hours and minutes, such as 2:05 or 2:05:30.");
+    return Number(m[1])*hour+Number(m[2])*60000+Number(m[3]||0)*1000;
+  }
+
+  // Anchor the unmodified plan at a measured arrival or departure. Never
+  // charge a completed stop twice or count a later stop as moving time.
+  function progressAt(clock,km,actual,leaving,goalMinutes){
+    const total=clock.legs.at(-1).end;
+    if(!Number.isFinite(km)||km<0||km>total)throw Error("Enter a distance between zero and the route finish.");
+    if(!Number.isFinite(actual)||actual<0||(actual===0&&km>0))throw Error("Enter your elapsed time including stops.");
+    const here=clock.legs.find(l=>l.end===km);
+    const planned=here&&leaving?here.leave:clock.arrivalAt(km);
+    const remaining=total-km;
+    const stops=clock.legs.reduce((sum,l)=>sum+Math.max(0,l.leave-Math.max(planned,l.arrive)),0);
+    const delta=actual-planned;
+    const finish=clock.elapsed+delta;
+    const goal=Number.isFinite(goalMinutes)&&goalMinutes>0?goalMinutes*60000:null;
+    const budget=goal==null?null:goal-actual-stops;
+    const required=remaining>0&&budget>0?remaining*hour/budget:null;
+    return {planned,delta,finish,remaining,stops,goal,required};
+  }
+
   // Clip each leg to the time window before checking its distance to the venue.
   // This catches sparse tracks, repeated passes and arrivals during a long leg.
   function conflicts(points,km,events,options){
@@ -48,7 +72,9 @@ const rideEvents=(()=>{
     const clock=options.clock??rideClock(km.at(-1),speed,splits);
     const hits=[];
     for(const event of events){
-      const first=clock.distanceAt(event.start-buffer*60000-start);
+      const earliest=Math.max(event.start-buffer*60000,start+(options.minElapsed??0));
+      if(earliest>event.end+buffer*60000)continue;
+      const first=clock.distanceAt(earliest-start);
       const last=clock.distanceAt(event.end+buffer*60000-start);
       const scale=111195*Math.cos(event.lat*Math.PI/180);
       let pass=null;
@@ -74,7 +100,7 @@ const rideEvents=(()=>{
         const at=km[i-1]+length*t;
         if(!pass||lo>1e-8){pass={event,distance:Infinity,entryKm:km[i-1]+length*lo};hits.push(pass);}
         pass.exitKm=km[i-1]+length*hi;
-        if(distance<pass.distance)Object.assign(pass,{km:at,distance,eta:Math.max(event.start-buffer*60000,start+clock.arrivalAt(at))});
+        if(distance<pass.distance)Object.assign(pass,{km:at,distance,eta:Math.max(earliest,start+clock.arrivalAt(at))});
         if(hi<1-1e-8)pass=null;
       }
     }
@@ -355,6 +381,72 @@ const rideEvents=(()=>{
     $("paceGoal").oninput=render;
     const preview=$("sheetPreview"),sheet=$("rideSheet");
     let currentPlan=null;
+    const tracker=$("rideProgress"),report=$("progressResult");
+    const distance=$("progressKm"),elapsed=$("progressTime"),leaving=$("progressLeaving");
+    function clearProgress(){
+      distance.value="";elapsed.value="";leaving.checked=false;
+      $("progressAt").value="";
+      report.replaceChildren();
+      $("progressStop").hidden=true;
+    }
+    function refreshProgress(){
+      report.replaceChildren();
+      $("progressStop").hidden=true;
+      if(!currentPlan||!tracker.open)return;
+      const {clock,start,radius,buffer}=currentPlan;
+      const at=distance.valueAsNumber;
+      const stop=clock.legs.find(leg=>leg.end===at&&leg.leave>leg.arrive);
+      $("progressStop").hidden=!stop;
+      if(!stop)leaving.checked=false;
+      if(!elapsed.value&&!distance.value)return;
+      function line(text){
+        const p=document.createElement("p");p.textContent=text;report.append(p);
+      }
+      let result;
+      try{
+        result=progressAt(clock,at,parseElapsed(elapsed.value),leaving.checked,$("paceGoal").valueAsNumber);
+      }catch(err){line(err.message);return;}
+      const {planned,delta,finish,remaining,stops,goal,required}=result;
+      const offset=(ms,early,late)=>Math.round(Math.abs(ms)/1000)===0?"On time":
+        duration(ms)+(ms<0?early:late);
+      line(offset(delta," ahead of plan"," behind plan")+" · "+remaining.toFixed(2)+" km left · "+duration(stops)+" remaining stop time");
+      line((remaining?"Projected finish ":"Finished in ")+duration(finish)+(start===null?"":" · "+fmt(start+finish)));
+      if(goal!==null){
+        line("Goal · "+offset(finish-goal," to spare"," over goal"));
+        if(remaining){
+          if(required===null)line("No moving time remains within the goal after planned stops.");
+          else if(required>150)line("Required speed exceeds the planner’s range.");
+          else line("Average moving speed needed · "+(Math.ceil(required*10-1e-9)/10).toFixed(1)+" km/h");
+        }
+      }
+      if(!remaining)return;
+      const next=clock.legs.find(leg=>leg.end>at);
+      if(next.end<km.at(-1))line("Next checkpoint · "+next.end+" km at +"+duration(next.arrive+delta));
+      const events=manual.concat(found);
+      if(start===null||!events.length){line("Remaining route not checked for events.");return;}
+      const hits=conflicts(route,km,events,{clock,start:start+delta,radius,buffer,minElapsed:planned});
+      line("Potential conflicts ahead · "+hits.length+" (loaded events at planned speeds)");
+      for(const hit of hits)line(hit.km.toFixed(1)+" km · "+fmt(hit.eta)+" · "+hit.event.name);
+    }
+    function syncProgress(){
+      const choice=$("progressAt");
+      choice.replaceChildren(new Option("Custom distance",""));
+      currentPlan.clock.legs.forEach((leg,i,legs)=>{
+        const name=i===legs.length-1?"Finish":"Checkpoint "+(i+1);
+        choice.add(new Option(name+" · "+leg.end.toFixed(2)+" km",String(leg.end)));
+      });
+      choice.value=Array.from(choice.options).some(o=>o.value===distance.value)?distance.value:"";
+      tracker.hidden=false;
+      refreshProgress();
+    }
+    tracker.ontoggle=refreshProgress;
+    $("progressAt").onchange=e=>{
+      distance.value=e.target.value;leaving.checked=false;refreshProgress();
+    };
+    distance.oninput=()=>{$("progressAt").value="";leaving.checked=false;refreshProgress();};
+    elapsed.oninput=leaving.onchange=refreshProgress;
+    $("progressClear").onclick=clearProgress;
+
     const message=$("paceFileStatus"),review=$("paceReview");
     let pending=null,revision=0;
     function discardPreview(){
@@ -403,7 +495,7 @@ const rideEvents=(()=>{
       $("eventSpeed").value=data.speed;
       $("paceGoal").value=data.goal??"";
       for(const split of data.splits)appendCheckpoint(split);
-      sheet.open=false;resetSheet();
+      clearProgress();sheet.open=false;resetSheet();
       render();
       message.textContent="Pacing applied. Check the stops and goal before riding.";
     };
@@ -453,7 +545,7 @@ const rideEvents=(()=>{
     function render(){
       discardPreview();
       $("paceSave").disabled=$("paceLoad").disabled=!km.at(-1);
-      currentPlan=null;sheet.hidden=true;
+      currentPlan=null;sheet.hidden=true;tracker.hidden=true;report.replaceChildren();
       summary.textContent="";
       for(const out of checkpoints.querySelectorAll("output"))out.textContent="";
       $("paceAdd").disabled=!km.at(-1);
@@ -477,7 +569,7 @@ const rideEvents=(()=>{
         $("sheetMode").value="elapsed";
         status.textContent="Events not checked. Enter a departure to check conflicts.";
         currentPlan={clock,start,hits:[],radius,buffer};
-        sheet.hidden=false;updateSheet();return;
+        syncProgress();sheet.hidden=false;updateSheet();return;
       }
 
       const options={start,speed,radius,buffer,clock};
@@ -486,7 +578,7 @@ const rideEvents=(()=>{
       status.textContent=events.length+" events checked · "+hits.length+" potential conflicts";
       if(!events.length)status.textContent="No events loaded. Search a city or add an event below.";
       currentPlan={clock,start,hits,radius,buffer};
-      sheet.hidden=false;
+      syncProgress();sheet.hidden=false;
       updateSheet();
       for(const hit of hits){
         const li=document.createElement("li"),e=hit.event;
@@ -537,8 +629,8 @@ const rideEvents=(()=>{
       for(const id of ["eventName","eventLat","eventLon","eventStart","eventEnd","eventKey","eventCity"])$(id).value="";
       clearSearch();
     };
-    return points=>{sheet.open=false;resetSheet();checkpoints.replaceChildren();route=points;km=points?routeCumulativeKm(points):[];clearSearch();};
+    return points=>{clearProgress();tracker.open=false;sheet.open=false;resetSheet();checkpoints.replaceChildren();route=points;km=points?routeCumulativeKm(points):[];clearSearch();};
   }
-  return {checkedPacing,rideRows,rideClock,conflicts,compareStarts,bestStart,venueEvent,search,bind};
+  return {progressAt,parseElapsed,checkedPacing,rideRows,rideClock,conflicts,compareStarts,bestStart,venueEvent,search,bind};
 })();
 if(typeof module!=="undefined")module.exports=rideEvents;
