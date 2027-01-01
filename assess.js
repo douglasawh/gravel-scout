@@ -13,12 +13,19 @@ function settings(env){
   return {url,model,key:env.SCOUT_LLM_API_KEY};
 }
 
+function demoFacts(input){
+  const facts=validate(input);
+  if(facts.demo!==true)throw Error("Model commentary requires a fictional demo");
+  return facts;
+}
+
 async function assess(config,input,send=fetch){
+  const facts=demoFacts(input);
   const headers={"Content-Type":"application/json"};
   if(config.key)headers.Authorization="Bearer "+config.key;
   const response=await send(config.url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(60000),
     headers,body:JSON.stringify({model:config.model,messages:[
-      {role:"system",content:instructions},{role:"user",content:JSON.stringify(validate(input))}]})});
+      {role:"system",content:instructions},{role:"user",content:JSON.stringify(facts)}]})});
   if(!response.ok)throw Error("Model request failed");
   const result=(await response.json()).choices?.[0]?.message?.content;
   if(typeof result!=="string"||!result.trim())throw Error("Empty response");
@@ -53,7 +60,7 @@ function createServer(config,send){
       req.setEncoding("utf8");
       for await(const part of req){raw+=part;if(raw.length>4096)return reply(413,{});}
       let input;
-      try{input=validate(JSON.parse(raw));}catch{return reply(400,{});}
+      try{input=demoFacts(JSON.parse(raw));}catch{return reply(400,{});}
       reply(200,{text:await assess(config,input,send)});
     }catch{reply(502,{});}finally{busy=false;}
   });
