@@ -394,18 +394,24 @@ In **Rider & bikes** choose the Schwalbe 35 mm gravel or Continental GP5000 30 m
 
 ## Check events before a ride
 
-Open **Match RideWithGPS route / GPX**, load a route, then expand **Plan pacing and check events and closures**. Enter your departure in the device time zone and your first leg’s moving speed.
+Open **Match RideWithGPS route / GPX**, load a route, then expand **Plan pacing and check events and closures**. Enter your first leg’s moving speed. Leave departure blank for an elapsed-only plan. Add a departure in your device time zone to check event conflicts and see local arrival times.
 
 Use **Add checkpoint** to change pace or plan a stop. The first checkpoint defaults to halfway. Set the distance from the start, stop duration in minutes and speed for the next leg. Keep checkpoints in increasing distance order. Enter zero minutes for a speed change alone. Loading a different route or reloading the page clears checkpoints.
 
 Enter an optional elapsed goal in minutes to see the time margin and the moving speed needed on the last leg, rounded up to the next tenth of a km/h. This assumes you follow the earlier legs and stops as planned. Checkpoint times and finish estimates work offline without event data.
 
+### Reuse a pacing plan without dates
+
+Choose **Save pacing JSON** to download a local file with your initial speed, elapsed goal, checkpoint distances, stops and next-leg speeds. It leaves out departure dates and times, coordinates, city and event details, free-text names, file names and API keys. A track fingerprint lets the app compare the ordered points locally. Someone with a copy of the same route could recognize it, so keep the file private.
+
+Load the same route and choose **Reopen pacing JSON**. Review the summary before choosing **Apply pacing** or **Cancel**. Applying replaces the pacing settings and clears checkpoint names. It keeps the departure currently entered on the page. Renaming a GPX is fine. Reversing, editing or resampling the track may prevent a match. If the browser lacks Web Crypto, serve the app on localhost or HTTPS.
+
 ### Print or save a ride sheet
 
-With a route and departure selected, open **Preview, print or save ride sheet**. Add optional distance checks every 10, 20, 25 or 50 km. The sheet lists each stop and restart separately and places event warnings in ride order. Save standalone HTML for an offline copy or use **Print / PDF**. No event search is required.
+With a route loaded, open **Preview, print or save ride sheet**. Add optional distance checks every 10, 20, 25 or 50 km. The sheet lists each stop and restart separately and places event warnings in ride order. Save standalone HTML for an offline copy or use **Print / PDF**. No event search is required.
 
 - **Elapsed only** is the default. The sheet uses a generic title and numbered checkpoints. It excludes dates, clock times, city and event names, custom labels and the route file name. It retains distances, speeds, elapsed times and anonymous warnings. Review these before sharing.
-- **Personal** adds your title, checkpoint names, event names, local times, dates and search status. Keep this version private. Closing the preview or changing routes resets the mode.
+- **Personal** requires a departure and adds your title, checkpoint names, event names, local times, dates and search status. Keep this version private. Closing the preview or changing routes resets the mode.
 
 Both versions are built locally without the track, credentials or stored rider profile. Disable print headers and footers to avoid adding a browser address and print date. The optional Ticketmaster search separately sends the city and a date range to the provider. Use manual entries for a fully offline event check.
 

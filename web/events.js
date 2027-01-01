@@ -233,6 +233,28 @@ const rideEvents=(()=>{
     return {events,skipped,partial};
   }
 
+  // Match the ordered track, not its name or just its length. The digest is
+  // a compatibility check, not a secret or proof of ownership.
+  async function trackId(points){
+    if(!globalThis.crypto?.subtle)throw Error("Open Gravel Scout on localhost or HTTPS for pacing files.");
+    const coords=JSON.stringify(points.map(p=>[p.lat,p.lon]));
+    const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(coords));
+    return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
+  }
+
+  function checkedPacing(input,track,total){
+    if(input?.format!=="scout-pacing-1")throw Error("Choose a Gravel Scout pacing JSON file.");
+    if(!track||input.track!==track)throw Error("Route mismatch. Load the original track in the same direction.");
+    const {speed,goal,splits}=input;
+    if(goal!==null&&!(Number.isFinite(goal)&&goal>=1&&goal<=10080))
+      throw Error("Enter a goal of 1–10,080 minutes or leave it blank.");
+    if(!Array.isArray(splits)||splits.length>250||splits.some(s=>!s||typeof s!=="object"))
+      throw Error("Use a list of up to 250 checkpoints.");
+    const clean=splits.map(({km,minutes,speed})=>({km,minutes,speed}));
+    rideClock(total,speed,clean);
+    return {format:"scout-pacing-1",track,speed,goal,splits:clean};
+  }
+
   function bind($){
     let route=null,km=[],manual=[],found=[],generation=0;
     const status=$("eventStatus"),results=$("eventHits"),source=$("eventSource");
@@ -281,12 +303,12 @@ const rideEvents=(()=>{
       }
     }
     const checkpoints=$("paceRows"),summary=$("paceSummary");
-    function plan(speed){
-      const splits=Array.from(checkpoints.children,row=>{
+    function readSplits(){
+      return Array.from(checkpoints.children,row=>{
         const [km,minutes,speed]=Array.from(row.querySelectorAll('input[type="number"]'),el=>el.valueAsNumber);
         return {km,minutes,speed};
       });
-      return rideClock(km.at(-1),speed,splits);
+
     }
     function duration(ms){
       const seconds=Math.round(Math.abs(ms)/1000);
@@ -296,7 +318,7 @@ const rideEvents=(()=>{
     function showPlan(clock,start){
       const goal=$("paceGoal").valueAsNumber;
       let note=km.at(-1).toFixed(2)+" km · "+duration(clock.elapsed)+" elapsed · "+
-        duration(clock.stopped)+" stopped · finish "+fmt(start+clock.elapsed);
+        duration(clock.stopped)+" stopped"+(start===null?"":" · finish "+fmt(start+clock.elapsed));
       if(goal>0&&Number.isFinite(goal)){
         const diff=goal*60000-clock.elapsed;
         note+=Math.round(diff/1000)===0?" · On goal": " · "+duration(diff)+(diff>0?" inside goal":" over goal");
@@ -309,29 +331,87 @@ const rideEvents=(()=>{
       summary.textContent=note;
       Array.from(checkpoints.children).forEach((row,i)=>{
         const leg=clock.legs[i];
-        row.querySelector("output").textContent="Arrive "+fmt(start+leg.arrive)+" · Leave "+fmt(start+leg.leave);
+        const when=ms=>start===null?"+"+duration(ms):fmt(start+ms);
+        row.querySelector("output").textContent="Arrive "+when(leg.arrive)+" · Leave "+when(leg.leave);
       });
+    }
+    function appendCheckpoint(split){
+      const row=$("paceTemplate").content.firstElementChild.cloneNode(true);
+      const [at,stop,next]=row.querySelectorAll('input[type="number"]');
+      at.value=split.km;stop.value=split.minutes;next.value=split.speed;
+      row.querySelector("button").onclick=()=>{row.remove();render();};
+      checkpoints.append(row);
+      return at;
     }
     $("paceAdd").onclick=()=>{
       if(!km.at(-1))return;
-      const row=$("paceTemplate").content.firstElementChild.cloneNode(true);
-      const [at,,next]=row.querySelectorAll('input[type="number"]');
       const prev=checkpoints.lastElementChild;
       const origin=prev?prev.querySelector("input").valueAsNumber:0;
-      at.value=String(Math.round((origin+km.at(-1))*500)/1000);
-      next.value=prev?prev.querySelector(".nextSpeed").value:$("eventSpeed").value;
-      row.querySelector("button").onclick=()=>{row.remove();render();};
-      checkpoints.append(row);
+      const speed=prev?prev.querySelector(".nextSpeed").value:$("eventSpeed").value;
+      const at=appendCheckpoint({km:Math.round((origin+km.at(-1))*500)/1000,minutes:0,speed});
       render();at.focus();
     };
     checkpoints.oninput=render;
     $("paceGoal").oninput=render;
     const preview=$("sheetPreview"),sheet=$("rideSheet");
     let currentPlan=null;
+    const message=$("paceFileStatus"),review=$("paceReview");
+    let pending=null,revision=0;
+    function discardPreview(){
+      revision++;pending=null;review.hidden=true;message.textContent="";
+    }
+    $("paceSave").onclick=async()=>{
+      discardPreview();
+      const token=revision;
+      try{
+        const speed=$("eventSpeed").valueAsNumber;
+        const goal=$("paceGoal").value===""?null:$("paceGoal").valueAsNumber;
+        const splits=readSplits();
+        const track=await trackId(route);
+        if(token!==revision)return;
+        const data=checkedPacing({format:"scout-pacing-1",track,speed,goal,splits},track,km.at(-1));
+        download(JSON.stringify(data,null,2),"application/json","gravel-pacing.json");
+        message.textContent="Saved pacing only. Load this same track to reopen the file.";
+      }catch(err){if(token===revision)message.textContent=err.message;}
+    };
+    $("paceLoad").onchange=async e=>{
+      const file=e.target.files[0];e.target.value="";
+      if(!file)return;
+      discardPreview();
+      const token=revision;
+      try{
+        if(file.size>131072)throw Error("Choose a pacing file under 128 KiB.");
+        const [track,text]=await Promise.all([trackId(route),file.text()]);
+        if(token!==revision)return;
+        const data=checkedPacing(JSON.parse(text),track,km.at(-1));
+        const clock=rideClock(km.at(-1),data.speed,data.splits);
+        pending=data;
+        message.textContent="Matching route · "+data.speed+" km/h initially · "+data.splits.length+
+          " checkpoints · "+duration(clock.elapsed)+" elapsed · "+(data.goal===null?"no goal":data.goal+" min goal")+
+          ". Applying replaces speeds, stops, checkpoint names and goal. Your current departure stays unchanged.";
+        review.hidden=false;
+      }catch(err){
+        if(token===revision)message.textContent=err instanceof SyntaxError?"Invalid JSON. Check your pacing file.":err.message;
+      }
+    };
+    $("paceCancel").onclick=discardPreview;
+    $("paceApply").onclick=()=>{
+      if(!pending)return;
+      const data=pending;
+      discardPreview();
+      checkpoints.replaceChildren();
+      $("eventSpeed").value=data.speed;
+      $("paceGoal").value=data.goal??"";
+      for(const split of data.splits)appendCheckpoint(split);
+      sheet.open=false;resetSheet();
+      render();
+      message.textContent="Pacing applied. Check the stops and goal before riding.";
+    };
+
     function updateSheet(){
       if(!currentPlan||!sheet.open)return;
       const {clock,start,hits,radius,buffer}=currentPlan;
-      const personal=$("sheetMode").value==="personal";
+      const personal=start!==null&&$("sheetMode").value==="personal";
       $("titleField").hidden=!personal;
       const title=personal&&$("sheetTitle").value.trim()||"Ride plan";
       const labels=Array.from(checkpoints.querySelectorAll(".cueLabel"),el=>el.value.trim());
@@ -361,13 +441,18 @@ const rideEvents=(()=>{
     $("printSheet").onclick=()=>preview.contentWindow.print();
     $("saveSheet").onclick=()=>{
       if(!currentPlan)return;
+      download(preview.srcdoc,"text/html;charset=utf-8",$("sheetMode").value==="personal"?"personal-ride-sheet.html":"ride-sheet.html");
+    };
+    function download(content,type,name){
       const link=document.createElement("a");
-      link.href=URL.createObjectURL(new Blob([preview.srcdoc],{type:"text/html;charset=utf-8"}));
-      link.download=$("sheetMode").value==="personal"?"personal-ride-sheet.html":"ride-sheet.html";
+      link.href=URL.createObjectURL(new Blob([content],{type}));
+      link.download=name;
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     };
     function render(){
+      discardPreview();
+      $("paceSave").disabled=$("paceLoad").disabled=!km.at(-1);
       currentPlan=null;sheet.hidden=true;
       summary.textContent="";
       for(const out of checkpoints.querySelectorAll("output"))out.textContent="";
@@ -376,17 +461,24 @@ const rideEvents=(()=>{
       $("useDeparture").onclick=null;
       results.replaceChildren();
       const events=manual.concat(found);
-      const start=Date.parse($("eventDeparture").value),speed=$("eventSpeed").valueAsNumber;
+      const start=$("eventDeparture").value?Date.parse($("eventDeparture").value):null,speed=$("eventSpeed").valueAsNumber;
       const radius=$("eventRadius").valueAsNumber,buffer=$("eventBuffer").valueAsNumber;
       if(!km.at(-1))return status.textContent="Load a GPX or RideWithGPS route first.";
-      if(!Number.isFinite(start)||!(speed>=1&&speed<=150&&radius>=1&&radius<=10000&&buffer>=0&&buffer<=720))
-        return status.textContent="Enter departure, speed (1–150 km/h), radius (1–10,000 m) and buffer (0–720 min).";
+      if(!(speed>=1&&speed<=150&&radius>=1&&radius<=10000&&buffer>=0&&buffer<=720))
+        return status.textContent="Enter speed (1–150 km/h), radius (1–10,000 m) and buffer (0–720 min).";
 
-      if(localMinute(start)!==$("eventDeparture").value)
+      if(start!==null&&(!Number.isFinite(start)||localMinute(start)!==$("eventDeparture").value))
         return status.textContent="Choose a valid local departure time in whole minutes.";
       let clock;
-      try{clock=plan(speed);}catch(err){status.textContent=err.message;return;}
+      try{clock=rideClock(km.at(-1),speed,readSplits());}catch(err){status.textContent=err.message;return;}
       showPlan(clock,start);
+      $("sheetMode").disabled=start===null;
+      if(start===null){
+        $("sheetMode").value="elapsed";
+        status.textContent="Events not checked. Enter a departure to check conflicts.";
+        currentPlan={clock,start,hits:[],radius,buffer};
+        sheet.hidden=false;updateSheet();return;
+      }
 
       const options={start,speed,radius,buffer,clock};
       const hits=conflicts(route,km,events,options);
@@ -447,6 +539,6 @@ const rideEvents=(()=>{
     };
     return points=>{sheet.open=false;resetSheet();checkpoints.replaceChildren();route=points;km=points?routeCumulativeKm(points):[];clearSearch();};
   }
-  return {rideRows,rideClock,conflicts,compareStarts,bestStart,venueEvent,search,bind};
+  return {checkedPacing,rideRows,rideClock,conflicts,compareStarts,bestStart,venueEvent,search,bind};
 })();
 if(typeof module!=="undefined")module.exports=rideEvents;

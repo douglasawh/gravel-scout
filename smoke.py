@@ -26,6 +26,13 @@ with sync_playwright() as api:
     ep.set_input_files("#rwgpsGpxFile", {"name": "loop.gpx", "mimeType": "application/gpx+xml",
         "buffer": b'<gpx><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.18"/><trkpt lat="0" lon="0"/></gpx>'})
     ep.click("#eventPanel > summary")
+    ep.wait_for_selector("#paceSave:enabled")
+    assert "Events not checked" in ep.inner_text("#eventStatus")
+    assert "elapsed" in ep.inner_text("#paceSummary")
+    ep.click("#rideSheet summary")
+    ep.frame_locator("#sheetPreview").get_by_text("Events not checked", exact=False).first.wait_for()
+    assert ep.is_disabled("#sheetMode")
+    ep.click("#rideSheet summary")
     ep.fill("#eventDeparture", "2027-04-01T08:30")
     ep.click("#paceAdd")
     ep.fill("#paceRows input >> nth=0", "20")
@@ -33,6 +40,43 @@ with sync_playwright() as api:
     ep.fill("#paceRows .nextSpeed", "40")
     ep.fill("#eventSpeed", "20")
     ep.fill("#paceGoal", "120")
+    ep.fill(".cueLabel", "Private stop")
+    with ep.expect_download() as pacing_download:
+        ep.click("#paceSave")
+    pacing = pacing_download.value
+    assert pacing.suggested_filename == "gravel-pacing.json"
+    payload = pacing.path().read_bytes()
+    plan = json.loads(payload)
+    assert set(plan) == {"format", "track", "speed", "goal", "splits"}
+    assert plan["splits"] == [{"km":20,"speed":40,"minutes":15}]
+    assert len(plan["track"]) == 64 and plan["speed"] == 20 and plan["goal"] == 120
+    def reopen():
+        ep.set_input_files("#paceLoad", {"name":"plan.json","mimeType":"application/json","buffer":payload})
+    ep.fill("#eventSpeed", "25")
+    reopen()
+    ep.click("#paceCancel")
+    assert ep.input_value("#eventSpeed") == "25"
+    reopen()
+    ep.click("#paceApply")
+    assert ep.input_value("#eventSpeed") == "20"
+    assert ep.input_value(".cueLabel") == ""
+    assert ep.input_value("#eventDeparture") == "2027-04-01T08:30"
+    # A translated route of equal length must not inherit stops.
+    ep.set_input_files("#rwgpsGpxFile", {"name":"loop.gpx","mimeType":"application/gpx+xml",
+        "buffer":b'<gpx><trkpt lat="0" lon="1"/><trkpt lat="0" lon="1.18"/><trkpt lat="0" lon="1"/></gpx>'})
+    ep.wait_for_selector("#paceRows input", state="detached")
+    reopen()
+    ep.get_by_text("Route mismatch.",exact=False).wait_for()
+    assert not ep.is_visible("#paceApply")
+    ep.set_input_files("#rwgpsGpxFile", {"name":"renamed.gpx","mimeType":"application/gpx+xml",
+        "buffer":b'<gpx><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.18"/><trkpt lat="0" lon="0"/></gpx>'})
+    ep.get_by_text("Route mismatch.",exact=False).wait_for(state="hidden")
+    ep.fill("#eventDeparture", "")
+    reopen()
+    ep.click("#paceApply")
+    assert not ep.input_value("#eventDeparture")
+    assert "+1:00:00" in ep.inner_text("#paceRows output")
+    ep.fill("#eventDeparture", "2027-04-01T08:30")
     assert "0:15:00 stopped" in ep.inner_text("#paceSummary")
     assert "inside goal" in ep.inner_text("#paceSummary")
     assert "Arrive" in ep.inner_text("#paceRows output")

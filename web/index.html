@@ -241,7 +241,7 @@
 <details id="eventPanel"><summary>Plan pacing and check events and closures</summary>
 <p>Load a route above. Enter times in your device’s time zone. Enter moving speeds and count each planned stop once. The first checkpoint starts halfway along the route. Adjust its distance to your actual turnaround or aid station. The buffer applies before and after each event.</p>
 <nav class="controls">
-<label>Ride departure<input type="datetime-local" id="eventDeparture"></label>
+<label>Departure for events (optional)<input type="datetime-local" autocomplete="off" id="eventDeparture"></label>
 <label>Initial speed · km/h<input type="number" id="eventSpeed" value="30" min="1" max="150" step="any"></label>
 <label>Venue radius · m<input type="number" id="eventRadius" value="500" min="1" max="10000"></label>
 <label>Buffer · min<input type="number" id="eventBuffer" value="60" min="0" max="720"></label>
@@ -263,6 +263,16 @@
 <label>Elapsed goal · min (optional)<input id="paceGoal" type="number" min="1" step="any"></label>
 </nav>
 <p id="paceSummary" role="status"></p>
+<nav class="controls">
+<button id="paceSave" type="button" disabled>Save pacing JSON</button>
+<label>Reopen pacing JSON<input type="file" id="paceLoad" accept=".json,application/json" disabled></label>
+</nav>
+<p>Save speeds, checkpoint distances, stop durations and goal without dates, names or coordinates. The file includes a fingerprint to match this exact track. Keep it private.</p>
+<p id="paceFileStatus" role="status"></p>
+<div id="paceReview" hidden>
+<button id="paceApply" type="button" class="primary">Apply pacing</button>
+<button id="paceCancel" type="button">Cancel</button>
+</div>
 <details id="rideSheet" hidden>
 <summary>Preview, print or save ride sheet</summary>
 <nav class="controls">

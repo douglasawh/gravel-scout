@@ -1163,3 +1163,18 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   assert.deepEqual(rideRows(noStop,start,[],[],10).map(r=>r.label),["Start","Checkpoint 1","Finish"]);
   console.log("Ride sheet ordering, stops and distance checks passed");
 }
+
+{
+  const {checkedPacing}=require("./web/events");
+  const split={km:5,minutes:10,speed:22};
+  const plan={format:"scout-pacing-1",track:"test",speed:27,goal:60,splits:[split]};
+  assert.deepEqual(checkedPacing({...plan,city:"Example",departure:"private",
+    splits:[{...split,name:"private",lat:1,lon:2}]},"test",10),plan);
+  assert.throws(()=>checkedPacing(plan,"different",10),/mismatch/);
+  assert.throws(()=>checkedPacing({...plan,goal:-5},"test",10),/goal/);
+  assert.throws(()=>checkedPacing({...plan,splits:[null]},"test",10),/checkpoints/);
+  assert.throws(()=>checkedPacing({...plan,splits:[split,split]},"test",10),/increasing/);
+  assert.throws(()=>checkedPacing({...plan,speed:"27"},"test",10),/speed/);
+  assert.throws(()=>checkedPacing({...plan,format:"other"},"test",10),/pacing JSON/);
+  console.log("Pacing file validation and privacy checks passed");
+}
