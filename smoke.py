@@ -7,7 +7,9 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv("SCOUT_CHROMIUM"))
     # Synthetic venue and a local GPX. Intercept every provider request.
+    event_requests = []
     def mock_events(route):
+        event_requests.append(route.request.method)
         from urllib.parse import parse_qs, urlsplit
         query = parse_qs(urlsplit(route.request.url).query)
         assert set(query) == {"apikey", "city", "startDateTime", "endDateTime", "size", "sort", "page"}
@@ -32,6 +34,18 @@ with sync_playwright() as api:
     assert ep.locator("#eventHits li").count() == 2
     assert "3 h assumed" in ep.inner_text("#eventHits")
     assert "1 missing" in ep.inner_text("#eventSource")
+    assert ep.locator("#departureRows tr").count() == 17
+    assert "from 2 to 0" in ep.inner_text("#departureHint")
+    ep.click("#useDeparture")
+    assert ep.input_value("#eventDeparture") == "2027-04-01T06:45"
+    assert "0 potential conflicts" in ep.inner_text("#eventStatus")
+    assert not ep.is_visible("#useDeparture")
+    ep.select_option("#eventFlex", "60")
+    assert ep.locator("#departureRows tr").count() == 9
+    ep.locator("#departureRows button").last.click()
+    assert ep.input_value("#eventDeparture") == "2027-04-01T07:45"
+    assert event_requests == ["GET"]
+    ep.fill("#eventDeparture", "2027-04-01T08:30")
     ep.fill("#eventBuffer", "0")
     assert ep.locator("#eventHits li").count() == 1
     ep.fill("#eventDeparture", "2027-04-01T15:00")
@@ -44,7 +58,13 @@ with sync_playwright() as api:
         ep.fill("#event" + field, value)
     ep.click("#eventAdd")
     assert "Street closure" in ep.inner_text("#eventHits")
+    assert "Street closure" in ep.inner_text("#departureRows tr[aria-current]")
+    ep.set_viewport_size({"width": 390, "height": 850})
+    assert ep.evaluate("document.body.scrollWidth <= innerWidth")
+    ep.set_viewport_size({"width": 1280, "height": 800})
     ep.click("#eventClear")
+    assert not ep.is_visible("#eventPlan")
+    assert ep.locator("#departureRows tr").count() == 0
     assert not ep.input_value("#eventKey") and not ep.inner_text("#eventHits")
     ep.set_input_files("#rwgpsGpxFile", {"name": "effort.gpx", "mimeType": "application/gpx+xml",
         "buffer": b'<gpx><trkpt lat="44.80" lon="-93.7"/><trkpt lat="45.11" lon="-93.7"/></gpx>'})

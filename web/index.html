@@ -248,6 +248,18 @@
 </nav>
 <p id="eventStatus" role="status">Load a GPX or RideWithGPS route first.</p>
 <ol id="eventHits"></ol>
+<section id="eventPlan" hidden aria-label="Compare departure times">
+<nav class="controls">
+<label>Compare starts<select id="eventFlex"><option value="60">±1 hour</option><option value="120" selected>±2 hours</option><option value="240">±4 hours</option><option value="360">±6 hours</option></select></label>
+<strong id="departureHint" role="status"></strong>
+<button type="button" class="primary" id="useDeparture" hidden></button>
+</nav>
+<p>Every 15 minutes on the ride date. Each pass counts separately. Only loaded events are included. Select a start to update the ride.</p>
+<div class="scroll recordScroll"><table aria-label="Departure options">
+<thead><tr><th>Depart</th><th>Finish</th><th>Passes flagged</th><th>Events</th></tr></thead>
+<tbody id="departureRows"></tbody>
+</table></div>
+</section>
 <p>Optional search sends your city, a date range around departure and your key to Ticketmaster. Your track stays local. Search one city at a time. Changing the city, ride date or route clears search results.</p>
 <nav class="controls">
 <label>City<input id="eventCity" placeholder="Minneapolis"></label>

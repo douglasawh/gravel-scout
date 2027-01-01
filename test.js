@@ -1072,3 +1072,36 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   assert.throws(()=>tp.importedPowerSources({missingBySecond:{600:2}},[600]),/Missing seconds/);
   console.log("Gap metadata, route scenarios and exact margin checks passed");
 }
+
+{
+  const ev=require("./web/events");
+  const start=new Date(2027,3,1,9,0).getTime(),minute=60000;
+  const pts=[0,.05,.1,.15,.2,.1,0].map(lon=>({lat:0,lon}));
+  const km=[0,5,10,15,20,30,40];
+  const options={start,speed:20,radius:500,buffer:10};
+  const stadium={lat:0,lon:.1,name:"Stadium",start:start+25*minute,end:start+95*minute};
+  const closure={lat:0,lon:.18,name:"Closure",start:start+95*minute,end:start+120*minute};
+  const rows=ev.compareStarts(pts,km,[stadium,closure],options);
+  assert.equal(rows.length,17);
+  assert.deepEqual(rows[8].names,["Stadium","Stadium"]);
+  assert.equal(rows[8].finish,start+120*minute);
+  assert.equal(ev.bestStart(rows,start).names.length,0);
+  assert.deepEqual(ev.compareStarts(pts,km,[],options),[]);
+  const late=ev.compareStarts(pts,km,[stadium],{...options,start:new Date(2027,3,1,23,45).getTime()},60);
+  assert.equal(late.length,5);
+  assert.ok(late.every(r=>r.value.startsWith("2027-04-01")));
+  assert.equal(ev.bestStart(late,late[4].departure),late[4]);
+  assert.equal(ev.bestStart([rows[16],rows[0]],start),rows[0]);
+  // Check the optimized sweep against an independent run at every departure.
+  for(const speed of [15,27,40]){
+    for(const buffer of [0,30,90]){
+      const settings={...options,speed,buffer};
+      const events=[closure,stadium];
+      for(const row of ev.compareStarts(pts,km,events,settings,360)){
+        const hits=ev.conflicts(pts,km,events,{...settings,start:row.departure});
+        assert.deepEqual(row.names.slice().sort(),hits.map(h=>h.event.name).sort());
+      }
+    }
+  }
+  console.log("Departure comparison and repeat-pass checks passed");
+}

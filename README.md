@@ -399,6 +399,12 @@ Open **Match RideWithGPS route / GPX**, load a route, then expand **Check events
 - **Search a city** with a personal [Ticketmaster Discovery API key](https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/). The browser sends the key, city, date window and paging parameters directly to Ticketmaster. The search covers event starts from the previous UTC day through two days after the selected date, up to 1,000 listings. Changing the city, date or route replaces the search. The app does not save the key or include it in backups.
 - **Add events manually** without a key or network connection. Use the venue or a road closure point and enter the affected times. For a parade or race, add each relevant crossing separately. Manual entries remain until cleared or reloaded.
 
+### Compare departure times
+
+After loading events, choose **Compare starts** to check departures at 15-minute intervals up to one, two, four or six hours either side of your planned start. Only departures on the selected local date are shown. Finish estimates can cross midnight. The table counts each pass separately, so a venue on both legs of an out-and-back can appear twice.
+
+If another time reduces the number of flagged passes, the suggested start minimizes that count and then the change to your schedule. Equally close options favor the earlier start. Select the suggested time or any other departure to update the ride. Comparisons reuse the loaded events locally without additional network requests.
+
 The check estimates the nearest point during each overlapping pass, including return legs. Matching uses local route geometry and constant speed. Missing end times use a three-hour estimate. Listings without start times or coordinates are skipped. A venue radius cannot predict specific road closures. Always check local traffic notices, especially for unticketed events and rides spanning multiple cities or days.
 
 ## Compare late-ride targets

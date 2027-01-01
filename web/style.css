@@ -86,3 +86,10 @@ textarea{display:block;width:100%;margin:6px 0;padding:10px;font:inherit;color:i
 .interruptions{max-height:15rem;overflow:auto;margin:10px 0}
 .interruptions>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid #d3dfd5}
 .interruptions a{font-size:.85rem}
+
+#eventPlan{margin:16px 0}
+#eventPlan nav{margin:0}
+#eventPlan strong{flex:1 1 240px}
+#eventPlan td{padding:7px 10px}
+#eventPlan tr[aria-current]{background:#e2f5cb;font-weight:650}
+#eventPlan :is(td,th):last-child{text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:150px}
