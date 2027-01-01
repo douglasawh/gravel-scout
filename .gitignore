@@ -13,3 +13,7 @@ private/
 
 *.osm
 *.pbf
+
+*.ics
+digest.txt
+digest.html

@@ -218,7 +218,7 @@
 <details><summary>How are segments ranked?</summary>
 <p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. Drafting reduces aerodynamic drag only while following. Set the sheltered reduction under Rider & bikes.</p>
 <p>Start distances are straight-line from your starting point. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
-<details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and selected record. Use Rider & bikes to adjust the starting power curve.</p></details>
+<details><summary>Bring in real segments</summary><p>Import a GPX file or JSON from <code>discover.py --starred</code> or <code>discover.py --segment ID</code>, or use Add segment for a known segment. (Strava restricted Explore Segments on Sept 1, 2026 to approved Extended Access developers.) Open each unverified entry to confirm surface and selected record. Use Rider &amp; bikes to adjust the starting power curve.</p></details>
 <details id="routeMatchPanel"><summary>Match RideWithGPS route / GPX</summary>
 <nav class="controls">
 <label>RideWithGPS URL or ID<input type="text" id="rwgpsUrl" placeholder="https://ridewithgps.com/routes/12345678"></label>
@@ -241,6 +241,27 @@
 <label>Or upload GPX<input type="file" id="rwgpsGpxFile" accept=".gpx,application/gpx+xml"></label>
 </nav>
 <p id="rwgpsStatus" role="status">Paste a public RideWithGPS route URL or upload a GPX file offline. Zero Strava API scraping or LLM calls.</p>
+<details id="tpEventsPanel"><summary>Import TrainingPeaks events (.ics / tp-events.json)</summary>
+<nav class="controls">
+<label>Event file<input type="file" id="tpEventsFile" accept=".ics,.json,text/calendar,application/json"></label>
+<label><input type="checkbox" id="tpEventsUpcomingOnly" checked> Upcoming only</label>
+<button type="button" id="tpEventsClear">Clear</button>
+</nav>
+<p id="tpEventsStatus" role="status">Upload a TrainingPeaks .ics export or tp-events.json (from trainingpeaks-auto-scheduler export-events). All-day events are kept.</p>
+<div id="tpEventsList"></div>
+<div id="tpEventFinder" hidden>
+<p id="tpFinderTitle"></p>
+<nav class="controls">
+<a id="tpFinderLink" target="_blank" rel="noreferrer">Search DuckDuckGo by title and year ↗</a>
+<button type="button" id="tpFinderCopy">Copy query</button>
+<button type="button" id="tpFinderGpx">Upload GPX instead</button>
+</nav>
+<label>RideWithGPS links and notes (one per line, ranked in this browser)<textarea id="tpFinderCandidates" rows="3" placeholder="https://ridewithgps.com/routes/12345678 - Official 100 km route"></textarea></label>
+<nav class="controls"><button type="button" id="tpFinderRank">Find up to 3 matches</button></nav>
+<p id="tpFinderRankOut" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+<div id="tpFinderConfirm" hidden></div>
+</div>
+</details>
 <details id="eventPanel"><summary>Plan pacing and check events and closures</summary>
 <p>Load a route above. Enter times in your device’s time zone. Enter moving speeds and count each planned stop once. The first checkpoint starts halfway along the route. Adjust its distance to your actual turnaround or aid station. The buffer applies before and after each event.</p>
 <nav class="controls">
@@ -394,7 +415,7 @@
 </details>
 <button id="closeAnalysis" class="primary">Close</button>
 </dialog>
-<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="running.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="route-match.js"></script><script src="events.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="running.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="route-match.js"></script><script src="events.js"></script><script src="tp-events.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
 <script src="analysis.js"></script><script src="assessment.js"></script><script src="assess.js"></script><script src="tp-import.js"></script><script src="details.js"></script>
 <script src="curve.js"></script>

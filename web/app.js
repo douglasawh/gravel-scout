@@ -610,7 +610,7 @@ $("file").onchange=async e=>{
     data.segments=[...known.values()];
     showReal();persist();
   } catch(err){alert(err.message);}
-  e.target.value="";
+  finally { e.target.value=""; }
 };
 $("save").onclick=()=>downloadJSON(data.segments,"segments.json");
 $("backup").onclick=()=>downloadJSON({format:"gravel-scout-1",...data},"gravel-scout-private.json");
@@ -711,14 +711,15 @@ draw();
       table.hidden=true;
     }
   };
-  $("rwgpsMatchBtn").onclick=async()=>{
+  const loadRwgpsFromUrl=async url=>{
     const status=$("rwgpsStatus");
+    $("rwgpsUrl").value=url;
     status.textContent="Fetching RideWithGPS route…";
     try{
       lastRoutePoints=null;
       renderRouteMatches();
       setEventRoute(null);
-      const r=await fetchRwgpsRoutePoints($("rwgpsUrl").value);
+      const r=await fetchRwgpsRoutePoints(url);
       lastRoutePoints=r.points;lastRouteName=r.name+" ("+r.source.toUpperCase()+")";
       setEventRoute(lastRoutePoints);
       renderRouteMatches();
@@ -726,6 +727,7 @@ draw();
       status.textContent=err.message;
     }
   };
+  $("rwgpsMatchBtn").onclick=()=>loadRwgpsFromUrl($("rwgpsUrl").value);
   $("rwgpsGpxFile").onchange=async e=>{
     const file=e.target.files?.[0];if(!file)return;
     try{
@@ -786,6 +788,116 @@ draw();
     renderRouteMatches();
     $("rwgpsStatus").textContent="Route settings reset to defaults.";
   };
+  if($("tpEventsPanel")&&typeof parseTpEventsFile==="function"){
+    let loadedEvents=[],activeFinderEvent=null;
+    const todayIso=()=>{
+      const now=new Date();
+      return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    };
+    let importVersion=0;
+    const resetFinder=()=>{
+      activeFinderEvent=null;
+      $("tpEventFinder").hidden=true;
+      $("tpFinderTitle").textContent="";
+      $("tpFinderLink").removeAttribute("href");
+      $("tpFinderCandidates").value="";
+      $("tpFinderRankOut").textContent="";
+      $("tpFinderConfirm").replaceChildren();
+      $("tpFinderConfirm").hidden=true;
+    };
+    const renderTpEvents=()=>{
+      resetFinder();
+      const listEl=$("tpEventsList"),st=$("tpEventsStatus");
+      listEl.replaceChildren();
+      const upcomingOnly=$("tpEventsUpcomingOnly")?.checked;
+      const cutoff=todayIso();
+      const shown=upcomingOnly?loadedEvents.filter(ev=>ev.date>=cutoff):loadedEvents;
+      if(!loadedEvents.length){
+        st.textContent="Upload a TrainingPeaks .ics export or tp-events.json (from trainingpeaks-auto-scheduler export-events). All-day events are kept.";
+        return;
+      }
+      st.textContent=`Showing ${shown.length} of ${loadedEvents.length} event(s)${upcomingOnly?" (upcoming)":""}.`;
+      if(!shown.length)return;
+      const ul=document.createElement("ul");
+      for(const ev of shown){
+        const li=document.createElement("li");
+        const label=document.createElement("span");
+        label.textContent=`${ev.date}${ev.allDay?" (all-day)":""} · ${ev.title}${ev.location?" — "+ev.location:""} `;
+        li.append(label);
+        if(ev.rwgpsUrls&&ev.rwgpsUrls.length){
+          const btn=document.createElement("button");
+          btn.type="button";btn.textContent="Load route";
+          btn.onclick=()=>loadRwgpsFromUrl(ev.rwgpsUrls[0]);
+          li.append(btn);
+        }else{
+          const btn=document.createElement("button");
+          btn.type="button";btn.textContent="Find route";
+          btn.onclick=()=>{
+            resetFinder();
+            activeFinderEvent=ev;
+            const q=buildEventSearchQuery(ev);
+            $("tpFinderTitle").textContent=`Find route for ${ev.title} (${ev.date}): ${q}`;
+            $("tpFinderLink").href=`https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
+            $("tpFinderRankOut").textContent="";
+            $("tpFinderConfirm").hidden=true;
+            $("tpFinderConfirm").replaceChildren();
+            $("tpEventFinder").hidden=false;
+          };
+          li.append(btn);
+        }
+        ul.append(li);
+      }
+      listEl.append(ul);
+    };
+    $("tpEventsFile").onchange=async e=>{
+      const f=e.target.files?.[0];if(!f)return;
+      const version=++importVersion;
+      e.target.value="";
+      loadedEvents=[];
+      renderTpEvents();
+      try{
+        if(f.size>16*1024*1024)throw Error("Choose a calendar up to 16 MiB.");
+        const content=await f.text();
+        if(version!==importVersion)return;
+        loadedEvents=parseTpEventsFile(content,f.name);
+        $("tpEventFinder").hidden=true;
+        renderTpEvents();
+      }catch(err){
+        if(version===importVersion)$("tpEventsStatus").textContent=err.message;
+      }
+    };
+    $("tpEventsUpcomingOnly").onchange=renderTpEvents;
+    $("tpEventsClear").onclick=()=>{
+      importVersion++;
+      loadedEvents=[];
+      $("tpEventFinder").hidden=true;
+      renderTpEvents();
+    };
+    $("tpFinderCopy").onclick=async()=>{
+      if(!activeFinderEvent)return;
+      const q=buildEventSearchQuery(activeFinderEvent);
+      try{await navigator.clipboard.writeText(q);$("tpFinderRankOut").textContent="Copied search query.";}
+      catch{$("tpFinderRankOut").textContent=q;}
+    };
+    $("tpFinderGpx").onclick=()=>$("rwgpsGpxFile")?.click();
+    $("tpFinderRank").onclick=()=>{
+      if(!activeFinderEvent)return;
+      const out=$("tpFinderRankOut"),conf=$("tpFinderConfirm");
+      conf.hidden=true;conf.replaceChildren();
+      const lines=String($("tpFinderCandidates").value||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      if(!lines.length){out.textContent="Paste 1 or more candidate URLs or snippets first.";return;}
+      const urls=rankRouteCandidates(activeFinderEvent,lines);
+      out.textContent=urls.length?"Sorted by matching event words. Confirm a route to fetch it.":"Include a RideWithGPS route URL.";
+      for(const url of urls){
+        const button=document.createElement("button");
+        button.type="button";
+        button.textContent="Confirm & load "+url;
+        button.onclick=()=>loadRwgpsFromUrl(url);
+        conf.append(button);
+      }
+      conf.hidden=!urls.length;
+    };
+  }
   if($("rwgpsDownloadCsv"))$("rwgpsDownloadCsv").onclick=()=>{
     if(!lastRouteResult){$("rwgpsStatus").textContent="Match a route first before downloading CSV.";return;}
     const csv=formatTargetCsv(lastRouteName,lastRouteResult);
