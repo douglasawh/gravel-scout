@@ -6,7 +6,7 @@ if(typeof module!=="undefined") var {checkedTrace}=require("./geo");
 const durations = [1,5,15,30,60,180,300,600,1200,3600,7200,14400,21600];
 function starterRider(){
   return {
-    mass:83.915, // 185 lb, without an assumed allowance for kit
+    mass:85.0, // 187.4 lb (90-day median from 2026 weigh-ins), without an assumed allowance for kit
     cp:{mftp:237,frcKj:19.9,pmax:922,tteSeconds:2605},
     custom:true,curveName:"2026 · reported peaks",
     seconds:[5,30,60,120,300,600,1200,3600,5400,7200,10800,14400,18000,21600,28800],
@@ -41,7 +41,7 @@ function offset(lat, lon, origin={lat:44.986,lon:-93.276}) {
 }
 
 // Constant speed makes distance share equal time share. No partner curve is inferred.
-const pairDefaults={approach:0,crossover:200,early:40,late:60,minMinutes:60};
+const pairDefaults={approach:0,crossover:200,early:40,late:60,minMinutes:30};
 function pullPlan(km,settings=pairDefaults){
   const {approach,crossover,early,late}=settings;
   const before=Math.max(0,Math.min(km,crossover-approach));
@@ -58,7 +58,76 @@ function powerSource(t,profile){
   return "Interpolated · "+[...new Set([label(i-1),label(i)])].join(" / ");
 }
 
-function estimate(s, profile, group, wind=null, record=s.kom) {
+// Empirical 3-season (2024–2026, n=467 rides, 21 >= 2,000 kJ) retention multipliers.
+const defaultDurabilityProfile={
+  kjPerKm:23,
+  shortMaxSec:120,
+  buckets:[
+    {maxKj:500,short:1.0,sustained:1.0},
+    {maxKj:1000,short:0.91,sustained:0.96},
+    {maxKj:2000,short:0.92,sustained:0.93},
+    {maxKj:Infinity,short:0.78,sustained:0.80}
+  ]
+};
+
+function durabilityFactor(durationSec,priorKj=0,profile=defaultDurabilityProfile){
+  if(!Number.isFinite(priorKj)||priorKj<=0)return 1.0;
+  const prof=profile&&Array.isArray(profile.buckets)&&profile.buckets.length?profile:defaultDurabilityProfile;
+  const shortMax=Number.isFinite(prof.shortMaxSec)?prof.shortMaxSec:120;
+  const isShort=Number.isFinite(durationSec)&&durationSec<=shortMax;
+  const bucket=prof.buckets.find(b=>priorKj<b.maxKj)||prof.buckets[prof.buckets.length-1];
+  const raw=isShort?bucket.short:bucket.sustained;
+  if(!Number.isFinite(raw))return 1.0;
+  return Math.max(0.4,Math.min(1.0,raw));
+}
+
+const surfaceCrrPresets=[
+  {key:"default",label:"Default",crr:null},
+  {key:"smooth_tarmac",label:"Smooth tarmac (0.004)",crr:0.004},
+  {key:"hardpack_gravel",label:"Hardpack gravel (0.0055)",crr:0.0055},
+  {key:"loose_gravel",label:"Loose gravel (0.008)",crr:0.008},
+  {key:"rough_mud",label:"Rough / mud (0.011)",crr:0.011}
+];
+
+function resolveSurfaceCrr(key,fallback){
+  const found=surfaceCrrPresets.find(x=>x.key===key);
+  return found&&found.crr!=null?found.crr:fallback;
+}
+
+const COMPASS_DEG={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
+function compassToDegrees(dir){
+  if(dir==null||dir==="")return null;
+  if(typeof dir==="number"&&Number.isFinite(dir))return ((dir%360)+360)%360;
+  const k=String(dir).trim().toUpperCase();
+  if(k in COMPASS_DEG)return COMPASS_DEG[k];
+  const n=Number(k);
+  return Number.isFinite(n)?((n%360)+360)%360:null;
+}
+
+function segmentBearingDeg(a,b){
+  if(!a||!b||!Number.isFinite(a.lat)||!Number.isFinite(a.lon)||!Number.isFinite(b.lat)||!Number.isFinite(b.lon))return null;
+  const rad=Math.PI/180;
+  const dLon=(b.lon-a.lon)*rad;
+  const la1=a.lat*rad,la2=b.lat*rad;
+  const y=Math.sin(dLon)*Math.cos(la2);
+  const x=Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dLon);
+  return ((Math.atan2(y,x)/rad)+360)%360;
+}
+
+function headwindComponentMph(windSpeedMph,windFromDeg,bearingDeg){
+  if(!Number.isFinite(windSpeedMph)||windSpeedMph===0)return 0;
+  const from=compassToDegrees(windFromDeg);
+  if(from==null||!Number.isFinite(bearingDeg))return null;
+  return windSpeedMph*Math.cos((from-bearingDeg)*Math.PI/180);
+}
+
+function airDensityKgM3(tempC){
+  if(!Number.isFinite(tempC))return 1.225;
+  const clamped=Math.max(-30,Math.min(50,tempC));
+  return 101325/(287.058*(clamped+273.15));
+}
+
+function estimate(s, profile, group, wind=null, record=s.kom, priorKj=0) {
   const base = {...s,...offset(s.lat,s.lon,profile.origin),reserve:null};
   if (!s.kom || s.surface==="Unknown") return base;
   const t = s.kom-1, available = capacity(t,profile.watts,profile.seconds);
@@ -68,7 +137,9 @@ function estimate(s, profile, group, wind=null, record=s.kom) {
   const ground = (profile.mass+bike.kg)*9.81*(rolling+s.grade/100);
   const airflow=wind?.series?effortWind(s,speed,wind.series):relativeDrag(s,speed,wind);
   if(!airflow) return {...base,missingBearing:true};
-  const air = 0.5*1.225*bike.cda*airflow.pressure;
+  const tempC=Number.isFinite(wind?.tempC)?wind.tempC:(Number.isFinite(wind?.temp)?wind.temp:null);
+  const rho=airDensityKgM3(tempC);
+  const air = 0.5*rho*bike.cda*airflow.pressure;
   const power = draft => Math.max(0,(ground+air*(1-draft/100))*speed/0.97);
   const pair=profile.pair||pairDefaults;
   const plan=record>=pair.minMinutes*60?pullPlan(s.km,pair):null;
@@ -77,8 +148,13 @@ function estimate(s, profile, group, wind=null, record=s.kom) {
   const assisted=plan?solo+(sheltered-solo)*(1-plan.lead/100):null;
   const source=powerSource(t,profile);
   const required = group ? assisted : solo;
-  return {...base,head:airflow.head,solo,assisted,available,speed,plan,source,cda:bike.cda,bikeKg:bike.kg,
-    reserve:required>0 ? 100*(1-required/available) : null};
+  const usedPriorKj=Number.isFinite(priorKj)&&priorKj>0?priorKj:(Number.isFinite(s.priorKj)&&s.priorKj>0?s.priorKj:0);
+  const dFactor=durabilityFactor(t,usedPriorKj,profile.durability||defaultDurabilityProfile);
+  const fatiguedAvailable=available*dFactor;
+  const reserve=required>0 ? 100*(1-required/available) : null;
+  const fatiguedReserve=required>0 ? 100*(1-required/fatiguedAvailable) : null;
+  return {...base,head:airflow.head,rho,solo,assisted,available,speed,plan,source,cda:bike.cda,bikeKg:bike.kg,ttValue:trainingValue(s),
+    priorKj:usedPriorKj,durabilityFactor:dFactor,fatiguedAvailable,fatiguedReserve,reserve};
 }
 
 // Both rows have already passed validation and matched by segment ID.
@@ -100,20 +176,25 @@ function mergeSegment(prior,incoming){
 }
 
 // Only project the active record onto the legacy calculation fields in a view copy.
-function targetView(s,category){
+function targetView(s,category,targetMode="record"){
+  if(targetMode==="top10"){
+    return {...s,targetMode:"top10",refRecord:(category==="QOM"?s.qom:s.kom)??null,kom:s.top10??null,needsTop10:s.top10==null};
+  }
   return category==="QOM"
     ? {...s,kom:s.qom??null,komSource:s.qomSource,checked:s.qomChecked}
     : {...s};
 }
 
 function validate(s) {
+  if(s&&s.id_str!=null&&/^[1-9]\d{0,19}$/.test(String(s.id_str)))s={...s,id:String(s.id_str)};
   const range = (v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
   if (!s || typeof s.name!=="string" || !s.name.trim() || s.name.length>180 ||
       !range(s.km,0.001,1000) || !range(s.lat,-90,90) || !range(s.lon,-180,180) ||
       !range(s.grade,-40,40) || !["Gravel","Road","Unknown"].includes(s.surface) ||
       !(s.kom===null || (Number.isInteger(s.kom)&&range(s.kom,2,86400))) ||
       (s.qom!=null && !(Number.isInteger(s.qom)&&range(s.qom,2,86400))) ||
-      (s.id!=null && !/^[1-9]\d{0,15}$/.test(String(s.id)))) {
+      (s.top10!=null && !(Number.isInteger(s.top10)&&range(s.top10,2,86400))) ||
+      (s.id!=null && !/^[1-9]\d{0,19}$/.test(String(s.id)))) {
     throw Error("Check segment fields, coordinates and record seconds.");
   }
   const {name,km,lat,lon,grade,surface,kom,id}=s;
@@ -122,6 +203,12 @@ function validate(s) {
     if(Number.isSafeInteger(s[key])&&s[key]>0) result[key]=s[key];
   }
   if(["Priority","Held","Skip"].includes(s.status))result.status=s.status;
+  if(["incidental","workout","dedicated","race"].includes(s.effortType))result.effortType=s.effortType;
+  if(s.opportunityOverride===true)result.opportunityOverride=true;
+  if(s.top10!=null)result.top10=s.top10;
+  if(["record","top10"].includes(s.targetMode))result.targetMode=s.targetMode;
+  const ap=checkedApproach(s.approach);
+  if(ap)result.approach=ap;
   if(typeof s.notes==="string"&&s.notes.trim())result.notes=s.notes.slice(0,500);
   if(typeof s.checked==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s.checked))result.checked=s.checked;
   if(s.qom!=null)result.qom=s.qom;
@@ -157,4 +244,75 @@ function frcEstimate(requiredW,t,cp){
   const usedKj=Math.max(0,(requiredW-cp.mftp)*t/1000);
   return {usedKj,pct:100*usedKj/cp.frcKj,overMftp:requiredW>cp.mftp};
 }
-if (typeof module!=="undefined") module.exports={targetView,mergeSegment,starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate};
+const effortTypes=["unknown","incidental","workout","dedicated","race"];
+// Independent 40 km State TT training value score (0–100), peaking at 20–45 km regardless of KOM/QOM attainability.
+function trainingValue(s){
+  const km=Number(s?.km)||0;
+  let distPts=0;
+  if(km>=20&&km<=45)distPts=65;
+  else if(km>=5&&km<20)distPts=12+53*(km-5)/15;
+  else if(km>45&&km<=90)distPts=65-35*(km-45)/45;
+  else if(km>90)distPts=Math.max(12,30-18*Math.min(1,(km-90)/90));
+  else if(km>0)distPts=12*(km/5);
+  const g=Math.abs(Number(s?.grade)||0);
+  const flatPts=g<=1?20:g<=2?14:g<=3?8:0;
+  const surfPts=s?.surface==="Road"?15:s?.surface==="Gravel"?(s.texture==="Smooth"?12:8):4;
+  const score=Math.round(Math.min(100,distPts+flatPts+surfPts));
+  const label=score>=75?"High":score>=45?"Moderate":"Low";
+  return {score,label};
+}
+const approachModes=["walk","run","bike","transit","rideshare","drive"];
+function checkedApproach(input){
+  if(!input||typeof input!=="object")return null;
+  const out={};
+  if(approachModes.includes(input.mode))out.mode=input.mode;
+  if(Number.isFinite(input.travelMinutes)&&input.travelMinutes>=0&&input.travelMinutes<=1440)out.travelMinutes=input.travelMinutes;
+  if(Number.isFinite(input.warmupKm)&&input.warmupKm>=0&&input.warmupKm<=200)out.warmupKm=input.warmupKm;
+  if(typeof input.fatigueNotes==="string"&&input.fatigueNotes.trim())out.fatigueNotes=input.fatigueNotes.trim().slice(0,240);
+  if(typeof input.returnNotes==="string"&&input.returnNotes.trim())out.returnNotes=input.returnNotes.trim().slice(0,240);
+  return Object.keys(out).length?out:null;
+}
+// Configurable Otso Warakin tire setup presets (approximate user defaults).
+const warakinTirePresets=[
+  {key:"gravel",label:"Gravel · Schwalbe 35 mm (~60 psi)",model:"Schwalbe Gravel",width:35,tubeless:true,front:60,rear:60,crr:0.009},
+  {key:"road",label:"Road · GP5000 30 mm (~70 psi)",model:"Continental GP5000",width:30,tubeless:true,front:70,rear:70,crr:0.005},
+  {key:"tt",label:"State TT · 28F/30R (tentative)",model:"State TT placeholder (28F/30R)",width:28,tubeless:true,front:null,rear:null,crr:0.004}
+];
+if (typeof module!=="undefined") module.exports={targetView,mergeSegment,starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate,effortTypes,trainingValue,approachModes,checkedApproach,warakinTirePresets};
+
+if(typeof module!=="undefined")module.exports.airDensityKgM3=airDensityKgM3;
+
+if(typeof module!=="undefined")Object.assign(module.exports,{defaultDurabilityProfile,durabilityFactor});
+
+if(typeof module!=="undefined")Object.assign(module.exports,{surfaceCrrPresets,resolveSurfaceCrr,compassToDegrees,segmentBearingDeg,headwindComponentMph});
+
+function normalizeIdStr(input){
+  if(input==null)return null;
+  const raw=typeof input==="object"?(input.id_str??input.id):input;
+  if(raw==null)return null;
+  const s=String(raw).trim();
+  return /^[1-9]\d{0,19}$/.test(s)?s:null;
+}
+
+function windSensitivity(seg,availW,baseReqW,speedMs,cda,rho,windMph=10){
+  const spd=Number.isFinite(speedMs)&&speedMs>0?speedMs:0;
+  const c=Number.isFinite(cda)&&cda>0?cda:0.35;
+  const r=Number.isFinite(rho)&&rho>0?rho:1.225;
+  const w=Number.isFinite(windMph)&&windMph>0?windMph:10;
+  const cases=[
+    {label:`${w} mph tailwind`,headwindMph:-w},
+    {label:"Calm",headwindMph:0},
+    {label:`${w} mph headwind`,headwindMph:w}
+  ];
+  return cases.map(item=>{
+    const hwMs=item.headwindMph*0.44704;
+    const stillAero=0.5*r*c*spd*spd;
+    const windAero=0.5*r*c*Math.pow(spd+hwMs,2)*Math.sign(spd+hwMs);
+    const windDeltaW=spd>0?(Math.round(((windAero-stillAero)*spd)/0.97)||0):0;
+    const reqW=baseReqW!=null?Math.max(0,Math.round(baseReqW+windDeltaW)):null;
+    const reserve=(availW!=null&&reqW!=null&&reqW>0)?Math.round(1000*(1-reqW/availW))/10:null;
+    return {label:item.label,headwindMph:item.headwindMph,windDeltaW,reqW,reserve};
+  });
+}
+
+if(typeof module!=="undefined")Object.assign(module.exports,{normalizeIdStr,windSensitivity});

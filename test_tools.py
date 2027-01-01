@@ -1,6 +1,6 @@
 import unittest
 from discover import candidates
-from power import peaks
+from power import dedupe_samples, elapsed_peaks, peaks, peaks_with_flags
 
 
 class Tools(unittest.TestCase):
@@ -211,8 +211,39 @@ class Tools(unittest.TestCase):
             self.assertIn("access:conditional",filtered["elements"][0]["tags"])
             self.assertTrue(filtered["scout"]["gravelOnly"])
 
+
+    def test_duplicate_timestamps_dedupe(self):
+        raw = [(1, 200), (2, 250), (2, 300), (3, 350), (4, 400), (5, 450)]
+        self.assertEqual(dedupe_samples(raw), [(1, 200), (2, 300), (3, 350), (4, 400), (5, 450)])
+        # Keeps valid reading over a trailing invalid duplicate
+        self.assertEqual(dedupe_samples([(1, 250), (1, None)]), [(1, 250)])
+        self.assertEqual(peaks(raw)[5], 340)
+
+    def test_elapsed_peaks_and_interrupted_flag(self):
+        # 5-second span with a 1-second gap at t=3 (counts as 0 W in elapsed average)
+        gapped = [(1, 300), (2, 300), (4, 300), (5, 300)]
+        self.assertNotIn(5, peaks(gapped))
+        self.assertEqual(elapsed_peaks(gapped, durations=(1, 5))[5], 240)
+        flagged = peaks_with_flags(gapped, durations=(1, 5))
+        self.assertEqual(flagged[1], {"watts": 300, "interrupted": False})
+        self.assertEqual(flagged[5], {"watts": 240, "interrupted": True})
+
     def test_endurance_windows(self):
         result = peaks((t, 175) for t in range(28800))
         for hours in (2, 3, 4, 5, 6, 8):
             self.assertEqual(result[hours * 3600], 175)
         self.assertNotIn(28800, peaks((t, 175) for t in range(28800) if t != 100))
+
+
+    def test_v5_api_base_and_id_str(self):
+        import discover, batch, os
+        self.assertEqual(discover.segments_root("https://v3.api.strava.com/"), "https://v3.api.strava.com/segments")
+        self.assertEqual(discover.NEXT_API_BASE, "https://v3.api.strava.com")
+        big_id = "9223372036854775807"
+        rows = list(discover.candidates({
+            "id": 123, "id_str": big_id, "name": "64-bit Seg",
+            "start_latlng": [44.9, -93.2], "avg_grade": 0.0, "distance": 1000.0
+        }))
+        self.assertEqual(rows[0]["id"], big_id)
+        self.assertEqual(batch.segment_ids(f'[{{"id": 123, "id_str": "{big_id}"}}]'), [big_id])
+        self.assertEqual(batch.segment_ids(f"https://www.strava.com/segments/{big_id}"), [big_id])

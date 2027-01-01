@@ -60,8 +60,61 @@
     personal=personal.filter(b=>b!==current);
     changeStart(identity(cyclingOrigin));
   };
+  function syncStravaLink(){
+    const link=get("stravaLink");
+    try{
+      const id=parseId(form.elements.namedItem("stravaId").value);
+      link.href=id?"https://www.strava.com/segments/"+id:"";
+      link.hidden=!id;
+    }catch{ link.hidden=true; }
+  }
+  form.elements.namedItem("stravaId").oninput=syncStravaLink;
+  get("extractTop10").onclick=()=>{
+    try{
+      const parsed=parseTop10Leaderboard(get("pasteTop10").value);
+      form.elements.namedItem("top10").value=time(parsed.top10);
+      get("top10Status").textContent="Extracted "+parsed.count+" rows · #1: "+time(parsed.rank1)+" · #10: "+time(parsed.top10)+". Save run to keep.";
+    }catch(err){
+      get("top10Status").textContent=err.message;
+    }
+  };
+  let pendingRunTop10=null;
+  get("applyTop10RunVision").onclick=()=>{
+    if(pendingRunTop10==null)return;
+    form.elements.namedItem("top10").value=time(pendingRunTop10);
+    get("top10RunVisionStatus").textContent="Applied #10 ("+time(pendingRunTop10)+"). Click Save run to keep.";
+    get("applyTop10RunVision").hidden=true;
+    pendingRunTop10=null;
+  };
+  get("uploadTop10Run").onchange=async e=>{
+    const file=e.target.files?.[0];
+    const status=get("top10RunVisionStatus"),applyBtn=get("applyTop10RunVision");
+    pendingRunTop10=null;applyBtn.hidden=true;
+    if(!file)return;
+    status.textContent="Reading screenshot and calling vision model…";
+    try{
+      const imageDataUrl=await readImageFileAsDataUrl(file);
+      const settings=readStoredLLMSettings();
+      if(!confirm("Send only this screenshot ("+file.name+", "+Math.ceil(file.size/1024)+" KiB) to "+settings.baseUrl+" using "+settings.model+"? Crop out private details first.")){
+        status.textContent="Cancelled. No image sent.";return;
+      }
+      const res=await extractTop10FromScreenshot({imageDataUrl,settings,sport:"Running"});
+      pendingRunTop10=res.top10;
+      const parts=["Preview ("+res.confidence+" confidence, "+res.count+" rows)"];
+      if(res.rank1!=null)parts.push("#1: "+time(res.rank1));
+      parts.push("#10: "+time(res.top10));
+      if(res.notes)parts.push(res.notes);
+      status.textContent=parts.join(" · ")+". Click Apply #10 to populate the field.";
+      applyBtn.hidden=false;
+    }catch(err){
+      status.textContent=err.message;
+    }finally{
+      e.target.value="";
+    }
+  };
   function closeEditor(){
-    editing=null;form.reset();get("editor").open=false;
+    editing=null;pendingRunTop10=null;form.reset();get("pasteTop10").value="";get("top10Status").textContent="";
+    get("top10RunVisionStatus").textContent="";get("applyTop10RunVision").hidden=true;syncStravaLink();get("editor").open=false;
   }
   function save(rows){
     const checked=checkedRuns(rows);
@@ -70,16 +123,22 @@
   }
   function openEditor(s){
     editing=s.sample?null:s.i;
-    for(const [k,v] of Object.entries({title:s.name.replace(/ \(Sample\)$/,""),terrain:s.terrain||"Unknown",km:s.km,lat:s.lat,lon:s.lon,grade:s.grade,record:s.kom?time(s.kom):""}))
+    for(const [k,v] of Object.entries({title:s.name.replace(/ \(Sample\)$/,""),km:s.km,lat:s.lat,lon:s.lon,grade:s.grade,record:s.kom?time(s.kom):"",top10:s.top10?time(s.top10):"",stravaId:s.id||"",terrain:s.terrain||"",approachMode:s.approach?.mode||"",travelMinutes:s.approach?.travelMinutes??"",warmupKm:s.approach?.warmupKm??""}))
       form.elements.namedItem(k).value=v;
+    pendingRunTop10=null;
+    get("top10Status").textContent="";
+    get("top10RunVisionStatus").textContent="";
+    get("applyTop10RunVision").hidden=true;
+    syncStravaLink();
     get("editor").open=true;form.elements.namedItem("title").focus();
   }
   function button(cell,label,action){
     const btn=document.createElement("button");btn.textContent=label;btn.onclick=action;cell.append(btn);
   }
+  let lastRunRows=[];
   function drawRuns(){
     const table=get("runs"),unit=get("unit").value;
-    table.replaceChildren();get("runCount").textContent="";
+    lastRunRows=[];table.replaceChildren();get("runCount").textContent="";
     const pace=parseReference(get("reference").value);
     get("runLabel").textContent=origin().name+" · "+saved.length+" saved";
     const trailText=get("trailReference").value.trim(),trailPace=parseReference(trailText);
@@ -87,23 +146,27 @@
       get("runTitle").textContent="Check pace and radius";
       get("runSummary").textContent="Check both pace fields, radius and travel minutes.";return;
     }
+    const targetMode=get("runTargetMode").value;
+    get("runTargetHeading").textContent=targetMode==="top10"?"Top 10":"CR";
     const rows=runShortlist(saved.map(s=>({...s,travel:scoutTravel.read(origin(),s)}))
       .concat(get("samples").checked?japanSampleRuns:[]),origin(),{
-        pace,trailPace,radius:get("runRadius").valueAsNumber,terrain:get("runTerrain").value,
+        targetMode,pace,trailPace,radius:get("runRadius").valueAsNumber,terrain:get("runTerrain").value,
         maxTravel:get("runTravelLimit").valueAsNumber,sort:get("runSort").value
       });
+    lastRunRows=rows;
     const top=rows.find(s=>s.reserve!=null);
     const fmt=v=>formatPace(v,unit);
-    get("runTitle").textContent=top?.name||(rows.length?"Add a course record":"No starts in range");
-    get("runSummary").textContent=(top?"Beat "+time(top.kom)+" at "+fmt(top.paceSecPerKm)+" · ":"")+"Reference "+fmt(top?.refSecPerKm??pace);
-    get("runCount").textContent=rows.length+" starts in range · "+(saved.length-rows.filter(s=>!s.sample).length)+" saved outside filters";
+    get("runTitle").textContent=top?.name||(rows.length?(targetMode==="top10"?"Add a Top 10 cutoff":"Add a course record"):"No starts in range");
+    get("runSummary").textContent=(top?"Beat "+time(top.targetRecord)+" at "+fmt(top.paceSecPerKm)+" · ":"")+"Reference "+fmt(top?.refSecPerKm??pace);
+    get("runCount").textContent=rows.length+" starts in range · "+(saved.length-rows.filter(s=>!s.sample).length)+" saved outside radius";
     for(const s of rows){
       const row=table.insertRow(),link=document.createElement("a");
       link.href="https://www.openstreetmap.org/?mlat="+s.lat+"&mlon="+s.lon+"#map=16/"+s.lat+"/"+s.lon;
       link.target="_blank";link.rel="noreferrer";link.textContent=s.name+" · "+s.dist.toFixed(1)+" km away · "+(s.terrain||"Unknown")+scoutTravel.label(s.travel);
       const start=row.insertCell();start.append(link);
       if(!s.sample)start.append(placementLabel(findRun(s),s.kom));
-      for(const v of [s.km+" km",s.grade+"%",time(s.kom),fmt(s.paceSecPerKm),fmt(s.gapPaceSecPerKm),
+      const targetCell=s.needsTop10?"Needs Top 10":time(s.targetRecord);
+      for(const v of [s.km+" km",s.grade+"%",targetCell,fmt(s.paceSecPerKm),fmt(s.gapPaceSecPerKm),
          s.reserve==null?"—":s.reserve.toFixed(1)+"%"])row.insertCell().textContent=v;
       const actions=row.insertCell();
       button(actions,s.sample?"Use example":"Edit",()=>openEditor(s));
@@ -117,12 +180,20 @@
     e.preventDefault();
     try{
       const f=Object.fromEntries(new FormData(form)), next=saved.slice();
-      next[editing??next.length]={name:f.title.trim(),terrain:f.terrain,km:+f.km,grade:+f.grade,lat:+f.lat,lon:+f.lon,kom:parseTime(f.record)};
+      const approach=checkedApproach({mode:f.approachMode||undefined,travelMinutes:f.travelMinutes===""?undefined:+f.travelMinutes,warmupKm:f.warmupKm===""?undefined:+f.warmupKm});
+      next[editing??next.length]={name:f.title.trim(),km:+f.km,grade:+f.grade,lat:+f.lat,lon:+f.lon,kom:parseTime(f.record),top10:parseTime(f.top10),id:parseId(f.stravaId),terrain:f.terrain||undefined,approach};
       save(next);
     }catch(err){alert(err.message);}
   };
   get("cancelRun").onclick=closeEditor;
   get("saveRuns").onclick=()=>downloadJSON({format:"scout-runs-1",runs:saved},"private-runs.json");
+  if(get("saveRunsCsv"))get("saveRunsCsv").onclick=()=>{
+    const csv=formatRunsCsv(lastRunRows,get("runTargetMode").value,get("unit").value);
+    const link=document.createElement("a");
+    link.download="running-targets.csv";
+    link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
   get("loadRuns").onclick=()=>get("runFile").click();
   get("runFile").onchange=async e=>{
     try{
@@ -135,6 +206,6 @@
     }catch(err){alert(err.message);}
     finally{e.target.value="";}
   };
-  for(const id of ["unit","samples","runRadius","reference","trailReference","runTerrain","runTravelLimit","runSort"])get(id).oninput=drawRuns;
+  for(const id of ["unit","samples","runRadius","reference","runTargetMode","runTerrain","trailReference","runTravelLimit","runSort"])get(id).oninput=drawRuns;
   drawRuns();
 })();

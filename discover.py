@@ -11,7 +11,15 @@ from urllib.request import Request
 
 from strava_auth import authorize, fetch_json
 
-ROOT = "https://www.strava.com/api/v3/segments"
+DEFAULT_API_BASE = "https://www.strava.com/api/v3"
+NEXT_API_BASE = "https://v3.api.strava.com"
+API_BASE = os.getenv("STRAVA_API_BASE", DEFAULT_API_BASE).rstrip("/")
+ROOT = API_BASE + "/segments"
+
+
+def segments_root(base=None):
+    resolved = (base if base is not None else os.getenv("STRAVA_API_BASE", DEFAULT_API_BASE)).rstrip("/")
+    return resolved + "/segments"
 
 
 def record_seconds(row, category):
@@ -37,7 +45,8 @@ def candidates(payload):
             continue
         lat, lon = row["start_latlng"]
         grade = row["avg_grade"] if "avg_grade" in row else row["average_grade"]
-        item = dict(id=str(row["id"]), name=row["name"], lat=lat, lon=lon,
+        seg_id = str(row.get("id_str") if row.get("id_str") is not None else row["id"])
+        item = dict(id=seg_id, name=row["name"], lat=lat, lon=lon,
                     km=round(row["distance"] / 1000, 5), grade=grade,
                     surface="Unknown")
         for category in ("kom", "qom"):
@@ -59,7 +68,7 @@ def candidates(payload):
 
 def endpoint(args):
     if args.segment:
-        match = re.fullmatch(r"(?:https://(?:www\.)?strava\.com/segments/)?([1-9][0-9]{0,15})/?", args.segment)
+        match = re.fullmatch(r"(?:https://(?:www\.)?strava\.com/segments/)?([1-9][0-9]{0,19})/?", args.segment)
         if not match:
             raise ValueError("Supply a numeric ID or a Strava segment URL.")
         return ROOT + "/" + match[1]

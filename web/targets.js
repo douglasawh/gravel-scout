@@ -11,7 +11,7 @@ function parseTime(text){
 function parseId(text){
   const value=text.trim();
   if(!value)return null;
-  const id=value.match(/^(?:https:\/\/(?:www\.)?strava\.com\/segments\/)?([1-9]\d{0,15})\/?(?:[?#].*)?$/);
+  const id=value.match(/^(?:https:\/\/(?:www\.)?strava\.com\/segments\/)?([1-9]\d{0,19})\/?(?:[?#].*)?$/);
   if(!id)throw Error("Enter a numeric Strava segment ID or a segment URL.");
   return id[1];
 }
@@ -19,12 +19,14 @@ function filterRows(rows,options){
   const query=options.query.trim().toLowerCase();
   const excludeTerms=parseExcludeTerms(options.exclude);
   const maxAthletes=Number.isFinite(options.maxAthletes)&&options.maxAthletes>=0?options.maxAthletes:null;
+  const maxTravel=Number.isFinite(options.maxTravelMinutes)&&options.maxTravelMinutes>=0?options.maxTravelMinutes:null;
   const filtered=rows.filter(s=>{
     if(query&&![s.name,s.id,s.notes].some(v=>v&&String(v).toLowerCase().includes(query)))return false;
     if(excludeTerms.length&&isExcludedSegment(s,excludeTerms))return false;
     if(maxAthletes!=null&&s.athletes!=null&&s.athletes>maxAthletes)return false;
     if(options.rehearsal&&(s.km<20||s.km>45))return false;
     if(Number.isFinite(options.maxTravel)&&options.maxTravel>=0&&(!s.travel||s.travel.minutes>options.maxTravel))return false;
+    if(maxTravel!=null&&s.approach?.travelMinutes!=null&&s.approach.travelMinutes>maxTravel)return false;
     if(options.status==="Active"&&["Held","Skip"].includes(s.status))return false;
     if(!["All","Active"].includes(options.status)&&options.status!==(s.status||"Scouting"))return false;
     if(options.requirement==="Possible record")return !!s.record;
@@ -36,6 +38,7 @@ function filterRows(rows,options){
   });
   const criterion={
     "Reserve":s=>s.reserve==null?Infinity:-s.reserve,
+    "Fastest approach":s=>s.approach?.travelMinutes??Infinity,
     "Nearest":s=>s.dist,
     "Travel time":s=>s.travel?.minutes??Infinity,
     "Closest to drive":s=>s.gap??s.dist,
@@ -57,8 +60,8 @@ function terrainTag(s,limit=1,riders=25){
 }
 function segmentIds(text){
   const ids=new Set();
-  for(const m of text.matchAll(/(?:https?:\/\/(?:www\.)?strava\.com)?\/segments\/([1-9]\d{0,15})(?!\d)/gi))ids.add(m[1]);
-  for(const line of text.split(/\r?\n/))if(/^[1-9]\d{0,15}$/.test(line.trim()))ids.add(line.trim());
+  for(const m of text.matchAll(/(?:https?:\/\/(?:www\.)?strava\.com)?\/segments\/([1-9]\d{0,19})(?!\d)/gi))ids.add(m[1]);
+  for(const line of text.split(/\r?\n/))if(/^[1-9]\d{0,19}$/.test(line.trim()))ids.add(line.trim());
   return [...ids];
 }
 function parseExcludeTerms(text){

@@ -28,8 +28,9 @@ assert.ok(earlyPair.assisted<latePair.assisted && latePair.assisted<latePair.sol
 assert.equal(estimate(pairSegment,{...defaults,pair:{...pairDefaults,early:100}},true).assisted,earlyPair.solo);
 const following=estimate(pairSegment,{...defaults,pair:{...pairDefaults,early:0}},true);
 assert.ok(Math.abs(earlyPair.assisted-(following.assisted*.6+earlyPair.solo*.4))<1e-8);
-assert.equal(estimate({...pairSegment,kom:3599},defaults,false).plan,null);
-assert.ok(estimate({...pairSegment,kom:3600},defaults,false).plan);
+assert.equal(pairDefaults.minMinutes,30);
+assert.equal(estimate({...pairSegment,kom:1799},defaults,false).plan,null);
+assert.ok(estimate({...pairSegment,kom:1800},defaults,false).plan);
 assert.equal(solo.speed,10);
 assert.equal(Math.round(solo.solo),306);
 assert.ok(group.reserve>solo.reserve);
@@ -266,7 +267,7 @@ assert.equal(isExcludedSegment({name:"Other road",notes:"SUMMIT   AVE"},terms),t
 console.log("Input validation and model isolation checks passed");
 
 assert.deepEqual(checkedBackup({profile:starter,segments:[]}).profile,starter);
-assert.ok(Math.abs(starter.mass/0.45359237-185)<.001);
+assert.ok(Math.abs(starter.mass-85.0)<.001);
 assert.equal(starter.cp.tteSeconds,43*60+25);
 assert.equal(estimate({...s,kom:6},starter,false).available,1010);
 assert.equal(cpPower(5,starter.cp).watts,922);
@@ -421,6 +422,473 @@ console.log("Top 10 record comparison checks passed");
   console.log("Mapped control, junction and bend checks passed");
 }
 
+const {effortTypes,trainingValue}=require("./web/model");
+assert.deepEqual(effortTypes,["unknown","incidental","workout","dedicated","race"]);
+const classified=validate({...s,effortType:"dedicated",opportunityOverride:true});
+assert.equal(classified.effortType,"dedicated");
+assert.equal(classified.opportunityOverride,true);
+assert.equal(validate({...s,effortType:"unknown",opportunityOverride:false}).effortType,undefined);
+assert.equal(validate({...s,effortType:"invalid"}).effortType,undefined);
+assert.equal(validate({...s,opportunityOverride:false}).opportunityOverride,undefined);
+const ttRoad40=trainingValue({km:40,grade:0.5,surface:"Road"});
+const ttShortSprint=trainingValue({km:0.5,grade:0,surface:"Road"});
+const ttSteepGravel=trainingValue({km:25,grade:5,surface:"Gravel"});
+assert.equal(ttRoad40.score,100);
+assert.equal(ttRoad40.label,"High");
+assert.ok(ttShortSprint.score<45&&ttShortSprint.label==="Low");
+assert.ok(ttSteepGravel.score<ttRoad40.score);
+assert.ok(estimate({...s,km:32,kom:3000,grade:0.5,surface:"Road"},defaults,false).ttValue.score===100);
+console.log("Effort classification, override and 40 km TT value checks passed");
+
+const assess=require("./web/assess");
+assert.equal(assess.normalizeBaseUrl("https://openrouter.ai/api/v1/"),"https://openrouter.ai/api/v1");
+assert.equal(assess.assessmentEndpoint("http://localhost:11434/v1/"),"http://localhost:11434/v1/chat/completions");
+assert.throws(()=>assess.normalizeBaseUrl("ftp://example.com"));
+const safeCfg=assess.checkedLLMSettings({baseUrl:"https://api.openai.com/v1",model:"gpt-4o-mini",apiKey:"sk-secret-123"});
+assert.equal("apiKey" in safeCfg,false);
+const fullCfg=assess.checkedLLMSettings({baseUrl:"https://api.openai.com/v1",model:"gpt-4o-mini",apiKey:"sk-secret-123"},true);
+assert.equal(fullCfg.apiKey,"sk-secret-123");
+assert.equal("riderContext" in safeCfg,false);
+assert.equal("assessSegment" in assess,false);
+assert.ok(assess.llmErrorMessage(401,"").includes("Authentication failed"));
+assert.ok(assess.llmErrorMessage(429,"").includes("Rate limit"));
+console.log("Screenshot parser settings checks passed");
+
+const {defaultRunningBenchmarks,parseTop10Leaderboard}=require("./web/running");
+assert.equal(defaultRunningBenchmarks.sprint400m,"1:20");
+assert.equal(defaultRunningBenchmarks.tenK,"50:00");
+assert.equal(defaultRunningBenchmarks.halfMarathon,"1:55");
+const runTop10Seg=validate({...s,kom:1200,top10:1501,targetMode:"top10"});
+assert.equal(runTop10Seg.top10,1501);
+assert.equal(runTop10Seg.targetMode,"top10");
+assert.throws(()=>validate({...s,top10:1}));
+const [savedRun]=checkedRuns([{name:"River Path",km:5,grade:0,lat:35.01,lon:135.77,kom:1200,top10:1501,id:"123456"}]);
+assert.equal(savedRun.top10,1501);
+assert.equal(savedRun.id,"123456");
+// Top 10 default in Running mode uses top10 when present and never pretends CR is Top 10 when missing.
+const runVsTop10=estimateRun({name:"River Path",km:5,grade:0,lat:35.01,lon:135.77,kom:1200,top10:1501},japanBases[0],300,"top10");
+assert.equal(runVsTop10.targetRecord,1501);
+assert.equal(runVsTop10.paceSecPerKm,300);
+assert.equal(runVsTop10.reserve,0);
+const runMissingTop10=estimateRun({name:"No Top 10",km:5,grade:0,lat:35.01,lon:135.77,kom:1200},japanBases[0],300,"top10");
+assert.equal(runMissingTop10.reserve,null);
+assert.equal(runMissingTop10.needsTop10,true);
+const runVsCR=estimateRun({name:"River Path",km:5,grade:0,lat:35.01,lon:135.77,kom:1201,top10:1501},japanBases[0],300,"record");
+assert.equal(runVsCR.targetRecord,1201);
+assert.ok(runVsCR.reserve<-24);
+
+// Deterministic Strava leaderboard parser checks (single-line, multi-line, H:MM:SS/XXs, invalid).
+const tabBoard=Array.from({length:10},(_,i)=>`${i+1}\tRunner ${i+1}\tMay ${i+1}, 2026\t4:${String(10+i*4).padStart(2,"0")} /km\t${i<2?"0":""}4:${String(10+i*4).padStart(2,"0")}`).join("\n");
+const parsedTab=parseTop10Leaderboard(tabBoard);
+assert.equal(parsedTab.count,10);
+assert.equal(parsedTab.rank1,250);
+assert.equal(parsedTab.top10,286);
+
+const multiBoard=Array.from({length:10},(_,i)=>`${i+1}\nAthlete ${i+1}\nJun ${i+1}, 2026\n${i===0?"1:00:05":i===9?"1:12:30":"1:05:00"}`).join("\n");
+const parsedMulti=parseTop10Leaderboard(multiBoard);
+assert.equal(parsedMulti.rank1,3605);
+assert.equal(parsedMulti.top10,4350);
+
+const sprintBoard=Array.from({length:10},(_,i)=>`${i+1} Sprinter ${i+1} ${45+i}s`).join("\n");
+assert.equal(parseTop10Leaderboard(sprintBoard).top10,54);
+
+assert.throws(()=>parseTop10Leaderboard("1 Runner A 4:10\n2 Runner B 4:15"),/need ranks 1–10/);
+assert.throws(()=>parseTop10Leaderboard(""),/Paste Strava leaderboard/);
+
+
+console.log("Running Top 10 mode and leaderboard parser checks passed");
+
+// Cycling Top 10 target mode via targetView + estimate() (keeps KOM/QOM intact).
+const bikeTop10Seg={...s,km:5,grade:0,kom:400,qom:450,top10:501};
+const bikeTop10Est=estimate(targetView(bikeTop10Seg,"KOM","top10"),defaults,false);
+const bikeKomEst=estimate(targetView(bikeTop10Seg,"KOM","record"),defaults,false);
+assert.equal(bikeTop10Est.speed,10);
+assert.ok(bikeTop10Est.solo<bikeKomEst.solo);
+assert.ok(bikeTop10Est.reserve>bikeKomEst.reserve);
+assert.equal(bikeTop10Seg.kom,400);
+assert.equal(bikeTop10Seg.qom,450);
+const bikeMissingTop10=estimate(targetView({...s,km:5,kom:400},"KOM","top10"),defaults,false);
+assert.equal(bikeMissingTop10.reserve,null);
+assert.equal(bikeMissingTop10.needsTop10,true);
+console.log("Cycling Top 10 target mode checks passed");
+
+const {approachModes,checkedApproach,warakinTirePresets}=require("./web/model");
+assert.deepEqual(approachModes,["walk","run","bike","transit","rideshare","drive"]);
+assert.equal(checkedApproach({}),null);
+const ap=checkedApproach({mode:"transit",travelMinutes:25,warmupKm:3.2,fatigueNotes:"Fresh",returnNotes:"Subway back"});
+assert.deepEqual(ap,{mode:"transit",travelMinutes:25,warmupKm:3.2,fatigueNotes:"Fresh",returnNotes:"Subway back"});
+const withApproach=validate({...s,approach:ap});
+assert.deepEqual(withApproach.approach,ap);
+assert.equal(filterRows([
+  {name:"Far",approach:{travelMinutes:60}},
+  {name:"Close",approach:{travelMinutes:15}},
+  {name:"Unknown"}
+],{query:"",status:"All",requirement:"All",sort:"Fastest approach",maxTravelMinutes:30}).map(r=>r.name).join(","),"Close,Unknown");
+
+assert.equal(warakinTirePresets.length,3);
+assert.equal(warakinTirePresets.find(x=>x.key==="gravel").width,35);
+assert.equal(warakinTirePresets.find(x=>x.key==="gravel").front,60);
+assert.equal(warakinTirePresets.find(x=>x.key==="road").width,30);
+assert.equal(warakinTirePresets.find(x=>x.key==="road").front,70);
+assert.equal(warakinTirePresets.find(x=>x.key==="tt").width,28);
+
+const {runTerrains,terrainMeta}=require("./web/running");
+assert.deepEqual(runTerrains,["paved","gravel","smooth dirt","technical trail","stairs"]);
+assert.ok(terrainMeta.stairs.difficulty>terrainMeta.paved.difficulty);
+const [runWithTerrain]=checkedRuns([{name:"Trail Loop",km:5,grade:1,lat:35.01,lon:135.77,kom:1500,terrain:"technical trail",approach:ap}]);
+assert.equal(runWithTerrain.terrain,"technical trail");
+assert.deepEqual(runWithTerrain.approach,ap);
+console.log("Approach logistics, trail terrain and Warakin tire preset checks passed");
+
+// Vision Top 10 leaderboard screenshot extraction checks
+const visionPayload=assess.buildLeaderboardVisionPayload({
+  imageDataUrl:"data:image/png;base64,iVBORw0KGgo=",
+  model:"gpt-4o-mini",
+  sport:"Running"
+});
+assert.equal(visionPayload.model,"gpt-4o-mini");
+assert.equal(visionPayload.temperature,0);
+assert.equal(visionPayload.messages[1].content[1].type,"image_url");
+assert.equal(visionPayload.messages[1].content[1].image_url.url,"data:image/png;base64,iVBORw0KGgo=");
+assert.ok(visionPayload.messages[0].content.includes("STRICT JSON"));
+assert.throws(()=>assess.buildLeaderboardVisionPayload({imageDataUrl:"https://example.com/a.png",model:"gpt-4o-mini"}));
+
+const parsedOk=assess.parseLeaderboardVisionJSON('{"rank1":240,"top10":295,"count":10,"confidence":"high","notes":"clear"}');
+assert.deepEqual(parsedOk,{rank1:240,top10:295,count:10,confidence:"high",notes:"clear"});
+
+const parsedFenced=assess.parseLeaderboardVisionJSON('```json\n{"rank1":null,"top10":310,"count":10,"confidence":"medium","notes":"row 1 cropped"}\n```');
+assert.deepEqual(parsedFenced,{rank1:null,top10:310,count:10,confidence:"medium",notes:"row 1 cropped"});
+
+assert.throws(()=>assess.parseLeaderboardVisionJSON('{"rank1":240,"top10":295,"count":8,"confidence":"medium","notes":"partial"}'),/8 rows/);
+assert.throws(()=>assess.parseLeaderboardVisionJSON('{"rank1":240,"top10":null,"count":10,"confidence":"low","notes":"blurry"}'),/#10 cutoff/);
+assert.throws(()=>assess.parseLeaderboardVisionJSON('not valid json'),/malformed JSON/);
+assert.throws(()=>assess.parseLeaderboardVisionJSON('{"rank1":300,"top10":250,"count":10,"confidence":"high","notes":"swapped"}'),/faster than #1/);
+assert.throws(()=>assess.parseLeaderboardVisionJSON('{"rank1":1,"top10":250,"count":10,"confidence":"high"}'),/2 and 86400/);
+assert.throws(()=>assess.parseLeaderboardVisionJSON('{"rank1":200,"top10":90000,"count":10,"confidence":"high"}'),/2 and 86400/);
+
+(async()=>{
+  const mockOk=async()=>({
+    ok:true,
+    json:async()=>({model:"gpt-4o-mini",choices:[{message:{content:'{"rank1":180,"top10":225,"count":10,"confidence":"high","notes":""}'}}]})
+  });
+  const res=await assess.extractTop10FromScreenshot({
+    imageDataUrl:"data:image/jpeg;base64,/9j/4AAQ",
+    settings:{baseUrl:"https://api.openai.com/v1",model:"gpt-4o-mini",apiKey:"sk-test"},
+    sport:"Cycling",
+    fetchImpl:mockOk
+  });
+  assert.equal(res.rank1,180);
+  assert.equal(res.top10,225);
+  assert.equal(res.count,10);
+
+  const mockNoVision=async()=>({
+    ok:false,status:400,
+    json:async()=>({error:{message:"Model does not support image_url input"}})
+  });
+  await assert.rejects(
+    assess.extractTop10FromScreenshot({
+      imageDataUrl:"data:image/jpeg;base64,/9j/4AAQ",
+      settings:{baseUrl:"http://localhost:11434/v1",model:"llama3",apiKey:""},
+      sport:"Cycling",
+      fetchImpl:mockNoVision
+    }),
+    /does not support image input/
+  );
+  console.log("Top 10 vision screenshot extraction checks passed");
+})();
+
+const {airDensityKgM3}=require("./web/model");
+assert.equal(airDensityKgM3(null),1.225);
+assert.equal(airDensityKgM3(undefined),1.225);
+assert.ok(airDensityKgM3(0)>airDensityKgM3(20));
+assert.ok(airDensityKgM3(20)>airDensityKgM3(35));
+assert.equal(airDensityKgM3(-50),airDensityKgM3(-30));
+assert.equal(airDensityKgM3(80),airDensityKgM3(50));
+const coldEst=estimate({...s,km:10,grade:0,surface:"Road",kom:900},defaults,false,{speed:0,from:0,temp:0});
+const warmEst=estimate({...s,km:10,grade:0,surface:"Road",kom:900},defaults,false,{speed:0,from:0,temp:30});
+assert.ok(coldEst.solo>warmEst.solo);
+assert.ok(coldEst.rho>warmEst.rho);
+assert.equal(estimate({...s,km:10,grade:0,surface:"Road",kom:900},defaults,false,null).rho,1.225);
+console.log("Temperature-adjusted air density checks passed");
+
+const rm=require("./web/route-match");
+assert.equal(rm.parseRwgpsRouteId("https://ridewithgps.com/routes/12345678"),"12345678");
+assert.equal(rm.parseRwgpsRouteId("https://www.ridewithgps.com/routes/987654.gpx?sub_format=track"),"987654");
+assert.equal(rm.parseRwgpsRouteId("424242"),"424242");
+assert.throws(()=>rm.parseRwgpsRouteId("https://example.com/routes/123"),/valid RideWithGPS/);
+assert.throws(()=>rm.parseRwgpsRouteId(""),/Enter a RideWithGPS/);
+assert.deepEqual(rm.rwgpsFetchUrls("12345678"),{
+  json:"https://ridewithgps.com/routes/12345678.json",
+  gpx:"https://ridewithgps.com/routes/12345678.gpx?sub_format=track"
+});
+
+const rwgpsPts=rm.parseRwgpsTrack({track_points:[{y:44.95,x:-93.27},{y:44.96,x:-93.27},{y:44.97,x:-93.27}]});
+assert.equal(rwgpsPts.length,3);
+assert.throws(()=>rm.parseRwgpsTrack({track_points:[]}),/no track_points/);
+
+const gpxSample=`<gpx><trk><trkseg><trkpt lat="44.95" lon="-93.27"></trkpt><trkpt lon="-93.26" lat="44.95"></trkpt></trkseg></trk></gpx>`;
+assert.deepEqual(rm.parseGpxPoints(gpxSample),[{lat:44.95,lon:-93.27},{lat:44.95,lon:-93.26}]);
+assert.throws(()=>rm.parseGpxPoints(""),/empty/);
+assert.throws(()=>rm.parseGpxPoints("<gpx></gpx>"),/No valid/);
+
+assert.equal(rm.fatigueBucket(0),"Fresh");
+assert.equal(rm.fatigueBucket(24.9),"Fresh");
+assert.equal(rm.fatigueBucket(25),"Mid");
+assert.equal(rm.fatigueBucket(74.9),"Mid");
+assert.equal(rm.fatigueBucket(75),"Late");
+
+// Northbound route ~10 km (from 44.90 to 44.99 along -93.27)
+const routePts=Array.from({length:10},(_,i)=>({lat:44.90+i*0.01,lon:-93.27}));
+const cum=rm.routeCumulativeKm(routePts);
+assert.ok(cum[cum.length-1]>9.9&&cum[cum.length-1]<10.2);
+
+const segsForRoute=[
+  {i:0,name:"Forward Hit",km:1.1,lat:44.91,lon:-93.27,endLat:44.93,endLon:-93.27,reserve:3.2,ttValue:{score:75}},
+  {i:1,name:"Backward Pass",km:1.1,lat:44.96,lon:-93.27,endLat:44.94,endLon:-93.27,reserve:5.0},
+  {i:2,name:"Far Away",km:2.0,lat:45.50,lon:-93.27,reserve:10.0},
+  {i:3,name:"Late No-End",km:2.0,lat:44.98,lon:-93.27,reserve:-2.0,opportunityOverride:true,interruptionCount:1}
+];
+const routeRes=rm.matchSegmentsToRoute(segsForRoute,routePts,{corridorMeters:250,sort:"route",targetMode:"top10"});
+assert.deepEqual(routeRes.matches.map(m=>m.name),["Forward Hit","Late No-End"]);
+assert.equal(routeRes.matches[0].directionChecked,true);
+assert.ok(routeRes.matches[0].kmIntoRoute>1.0&&routeRes.matches[0].kmIntoRoute<1.2);
+assert.equal(routeRes.matches[0].fatigue,"Fresh");
+assert.equal(routeRes.matches[0].targetLabel,"Top 10");
+assert.equal(routeRes.matches[0].worthTrying,true);
+assert.equal(routeRes.matches[1].worthTrying,true);
+assert.equal(routeRes.matches[1].interruptions,1);
+
+const oppRes=rm.matchSegmentsToRoute(segsForRoute,routePts,{corridorMeters:250,sort:"opportunity"});
+assert.deepEqual(oppRes.matches.map(m=>m.name),["Forward Hit","Late No-End"]);
+console.log("RideWithGPS and GPX route matcher checks passed");
+
+const {defaultDurabilityProfile,durabilityFactor}=require("./web/model");
+assert.equal(durabilityFactor(60,0),1.0);
+assert.equal(durabilityFactor(60,400),1.0);
+assert.equal(durabilityFactor(60,750),0.91);
+assert.equal(durabilityFactor(600,750),0.96);
+assert.equal(durabilityFactor(60,1500),0.92);
+assert.equal(durabilityFactor(1200,1500),0.93);
+assert.equal(durabilityFactor(60,2500),0.78);
+assert.equal(durabilityFactor(1800,2500),0.80);
+const freshSeg=estimate({...s,km:10,grade:0,surface:"Road",kom:900},defaults,false,null);
+const fatSeg=estimate({...s,km:10,grade:0,surface:"Road",kom:900},defaults,false,null,900,1500);
+assert.equal(fatSeg.available,freshSeg.available);
+assert.equal(fatSeg.priorKj,1500);
+assert.equal(fatSeg.durabilityFactor,0.93);
+assert.ok(fatSeg.fatiguedAvailable<freshSeg.available);
+assert.ok(fatSeg.fatiguedReserve<freshSeg.reserve);
+
+const fatRouteRes=rm.matchSegmentsToRoute([
+  {i:0,name:"Early",km:1.0,lat:44.91,lon:-93.27,kom:120,available:350,solo:300,reserve:14.3},
+  {i:1,name:"Late",km:5.0,lat:44.98,lon:-93.27,kom:600,available:260,solo:240,reserve:7.7}
+],routePts,{corridorMeters:250,kjPerKm:100});
+assert.equal(fatRouteRes.matches[0].durabilityFactor,1.0);
+assert.ok(fatRouteRes.matches[1].estimatedPriorKj>=800);
+assert.ok(fatRouteRes.matches[1].fatigueAdjustedWatts<260);
+assert.ok(fatRouteRes.matches[1].fatigueAdjustedReserve<fatRouteRes.matches[1].reserve);
+console.log("Durability retention and fatigue-adjusted route match checks passed");
+
+// --- v4: Wind alignment, Surface Crr, Offline TP CSV importer, Badges, Target Sheet ---
+const {
+  surfaceCrrPresets,resolveSurfaceCrr,
+  compassToDegrees,segmentBearingDeg,headwindComponentMph
+}=require("./web/model");
+const tp=require("./web/tp-import");
+
+assert.equal(compassToDegrees("N"),0);
+assert.equal(compassToDegrees("NE"),45);
+assert.equal(compassToDegrees("S"),180);
+assert.equal(compassToDegrees("W"),270);
+assert.equal(compassToDegrees("45"),45);
+assert.equal(compassToDegrees(-90),270);
+assert.equal(compassToDegrees(""),null);
+
+const northBearing=segmentBearingDeg({lat:44.90,lon:-93.27},{lat:44.95,lon:-93.27});
+assert.ok(northBearing<1||northBearing>359);
+const eastBearing=segmentBearingDeg({lat:44.90,lon:-93.27},{lat:44.90,lon:-93.20});
+assert.ok(Math.abs(eastBearing-90)<1);
+assert.equal(segmentBearingDeg(null,{lat:44.9,lon:-93.2}),null);
+
+assert.ok(Math.abs(headwindComponentMph(10,"N",0)-10)<0.01);
+assert.ok(Math.abs(headwindComponentMph(10,"S",0)-(-10))<0.01);
+assert.ok(Math.abs(headwindComponentMph(10,"E",0))<0.01);
+assert.equal(headwindComponentMph(0,"N",0),0);
+assert.equal(headwindComponentMph(10,"N",null),null);
+
+assert.ok(surfaceCrrPresets.length===5);
+assert.equal(resolveSurfaceCrr("default",0.005),0.005);
+assert.equal(resolveSurfaceCrr("smooth_tarmac",0.005),0.004);
+assert.equal(resolveSurfaceCrr("hardpack_gravel",0.005),0.0055);
+assert.equal(resolveSurfaceCrr("loose_gravel",0.005),0.008);
+assert.equal(resolveSurfaceCrr("rough_mud",0.005),0.011);
+
+const csvRows=tp.parseCsvRows('\uFEFF"Timestamp","Type","Value"\r\n"2026-10-01","Weight Kilograms","85.5"\r\n"2026-12-01","Weight, ""note""","84.0"\n');
+assert.equal(csvRows.length,3);
+assert.equal(csvRows[2][1],'Weight, "note"');
+
+const metricsSample=[
+  "Timestamp,Type,Value",
+  "2026-07-01,Weight Kilograms,88.0",
+  "2026-10-15,Weight Kilograms,86.0",
+  "2026-11-15,Weight Kilograms,85.0",
+  "2026-12-15,Weight Kilograms,84.0",
+  "2026-12-15,Resting HR,52"
+].join("\n");
+const mParsed=tp.parseMetricsCsv(metricsSample);
+assert.equal(mParsed.count,4);
+assert.equal(mParsed.latestKg,84.0);
+assert.equal(mParsed.median90dKg,85.0);
+assert.equal(mParsed.count90d,3);
+assert.deepEqual(mParsed.dateRange,["2026-07-01","2026-12-15"]);
+assert.throws(()=>tp.parseMetricsCsv("A,B,C\n1,2,3"),/Expected columns/);
+assert.throws(()=>tp.parseMetricsCsv("Timestamp,Type,Value\n2026-12-01,Sleep Hours,7.5"),/No valid/);
+
+const workoutsSample=[
+  "WorkoutDay,WorkoutType,DistanceInMeters,Energy",
+  "2026-06-01,Bike,40000,920",
+  "2026-06-05,Bike,60000,1320",
+  "2026-06-06,Bike,3000,90",
+  "2026-06-07,Run,10000,700",
+  "2026-06-08,Bike,20000,0"
+].join("\n");
+const wParsed=tp.parseWorkoutsCsv(workoutsSample);
+assert.equal(wParsed.count,2);
+assert.equal(wParsed.meanKjPerKm,22.5);
+assert.equal(wParsed.medianKjPerKm,22.5);
+assert.equal(wParsed.totalKm,100);
+assert.throws(()=>tp.parseWorkoutsCsv("Foo,Bar\n1,2"),/Expected columns/);
+assert.throws(()=>tp.parseWorkoutsCsv("WorkoutDay,WorkoutType,DistanceInMeters,Energy\n2026-06-01,Run,10000,700"),/No qualifying/);
+
+// Wind + surface + badges on northbound route
+const windHeadRes=rm.matchSegmentsToRoute([
+  {i:0,name:"Windy North",km:2.0,lat:44.91,lon:-93.27,endLat:44.93,endLon:-93.27,kom:200,available:300,solo:240,reserve:20,surface:"Road",crr:0.005,interrupted:true}
+],routePts,{corridorMeters:250,windMph:12,windFrom:"N",surfaceOverride:"loose_gravel",kjPerKm:2000});
+const wm=windHeadRes.matches[0];
+assert.ok(wm.windDeltaW>20);
+assert.ok(wm.surfaceDeltaW>10);
+assert.ok(wm.badges.includes("High wind Δ"));
+assert.ok(wm.badges.includes("Surface Δ"));
+assert.ok(wm.badges.includes("Interrupted curve"));
+assert.ok(wm.badges.includes("Deep fatigue"));
+
+const windTailRes=rm.matchSegmentsToRoute([
+  {i:0,name:"Tail North",km:2.0,lat:44.91,lon:-93.27,endLat:44.93,endLon:-93.27,kom:200,available:300,solo:240,reserve:20,surface:"Road",crr:0.005}
+],routePts,{corridorMeters:250,windMph:12,windFrom:"S"});
+assert.ok(windTailRes.matches[0].windDeltaW<-20);
+
+const noBearRes=rm.matchSegmentsToRoute([
+  {i:0,name:"End Point",km:1.0,lat:44.99,lon:-93.27,kom:120,available:300,solo:240,reserve:20}
+],routePts,{corridorMeters:250,windMph:10,windFrom:"N"});
+assert.ok(noBearRes.matches[0].badges.includes("No bearing"));
+
+const sheet=rm.formatTargetSheet("Test Route",windHeadRes);
+assert.ok(sheet.includes("Test Route"));
+assert.ok(sheet.includes("Windy North"));
+assert.ok(sheet.includes("W wind"));
+assert.ok(sheet.includes("W surface"));
+assert.ok(sheet.includes("Deep fatigue"));
+console.log("Wind alignment, surface Crr, offline TP CSV importer, badges, and target sheet checks passed");
+
+// --- v5: Wind sensitivity strip, RFC 4180 CSV export, 64-bit id_str readiness ---
+const {windSensitivity,normalizeIdStr}=require("./web/model");
+const {parseId:parseIdV5,segmentIds:segmentIdsV5}=require("./web/targets");
+
+const ws=windSensitivity({name:"Flat TT"},300,240,10.0,0.35,1.225,10);
+assert.equal(ws.length,3);
+assert.equal(ws[0].label,"10 mph tailwind");
+assert.ok(ws[0].windDeltaW<0&&ws[0].reqW<240&&ws[0].reserve>20);
+assert.equal(ws[1].label,"Calm");
+assert.equal(ws[1].windDeltaW,0);
+assert.equal(ws[1].reqW,240);
+assert.equal(ws[2].label,"10 mph headwind");
+assert.ok(ws[2].windDeltaW>0&&ws[2].reqW>240&&ws[2].reserve<20);
+
+// 64-bit id_str preservation (beyond JS Number.MAX_SAFE_INTEGER)
+const bigId="9223372036854775807";
+assert.equal(normalizeIdStr({id:9223372036854775000,id_str:bigId}),bigId);
+assert.equal(parseIdV5("https://www.strava.com/segments/"+bigId),bigId);
+assert.deepEqual(segmentIdsV5("https://www.strava.com/segments/"+bigId+"\n"+bigId),[bigId]);
+const validBig=validate({name:"Big ID Seg",lat:44.9,lon:-93.2,km:1.2,grade:0,surface:"Road",kom:120,id_str:bigId});
+assert.equal(validBig.id,bigId);
+
+// RFC 4180 CSV escaping & formatTargetCsv
+assert.equal(rm.csvCell('Hello, "World"'),'"Hello, ""World"""');
+assert.equal(rm.csvCell("Line1\nLine2"),'"Line1\nLine2"');
+assert.equal(rm.csvCell("plain"),"plain");
+const csvRoute=rm.matchSegmentsToRoute([
+  {i:0,id_str:bigId,name:'River, "North" Bluff',km:2.0,lat:44.91,lon:-93.27,endLat:44.93,endLon:-93.27,kom:200,available:300,solo:240,reserve:20,surface:"Road",crr:0.005}
+],routePts,{corridorMeters:250,windMph:10,windFrom:"N"});
+const csvOut=rm.formatTargetCsv("Test, Route",csvRoute);
+assert.ok(csvOut.includes("\r\n"));
+assert.ok(csvOut.startsWith("route,km_into_route,fatigue_bucket,segment_name,segment_id,"));
+assert.ok(csvOut.includes('"Test, Route"'));
+assert.ok(csvOut.includes('"River, ""North"" Bluff"'));
+assert.ok(csvOut.includes(bigId));
+console.log("Wind sensitivity, RFC 4180 CSV export, and 64-bit id_str checks passed");
+
+// --- v6: °F -> °C conversion, route matcher filter/sort, localStorage fallback ---
+assert.equal(rm.fahrenheitToCelsius(32),0);
+assert.equal(rm.fahrenheitToCelsius(68),20);
+assert.equal(rm.fahrenheitToCelsius(42),5.56);
+assert.equal(rm.fahrenheitToCelsius(85),29.44);
+assert.equal(rm.fahrenheitToCelsius(""),null);
+assert.equal(rm.fahrenheitToCelsius(null),null);
+
+const fsSample=[
+  {name:"A",kmIntoRoute:10,estimatedPriorKj:200,reserve:5,fatigueAdjustedReserve:4,worthTrying:true},
+  {name:"B",kmIntoRoute:50,estimatedPriorKj:1200,reserve:2,fatigueAdjustedReserve:-3,worthTrying:false},
+  {name:"C",kmIntoRoute:95,estimatedPriorKj:2200,reserve:8,fatigueAdjustedReserve:1,worthTrying:true}
+];
+assert.deepEqual(rm.filterAndSortMatches(fsSample,"all","route").map(m=>m.name),["A","B","C"]);
+assert.deepEqual(rm.filterAndSortMatches(fsSample,"go","route").map(m=>m.name),["A","C"]);
+assert.deepEqual(rm.filterAndSortMatches(fsSample,"deep_fatigue","route").map(m=>m.name),["C"]);
+assert.deepEqual(rm.filterAndSortMatches(fsSample,"all","reserve").map(m=>m.name),["A","C","B"]);
+
+// localStorage fallback & mock round-trip
+assert.equal(rm.readRoutePrefs(null).kjPerKm,23);
+assert.equal(rm.saveRoutePrefs({kjPerKm:25},null),false);
+const mockStore=(()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};})();
+assert.equal(rm.saveRoutePrefs({kjPerKm:21,windMph:12,windFrom:"NW",surfaceOverride:"hardpack_gravel",tempF:"42",filter:"go",sort:"reserve"},mockStore),true);
+const loadedPrefs=rm.readRoutePrefs(mockStore);
+assert.equal(loadedPrefs.kjPerKm,21);
+assert.equal(loadedPrefs.windMph,12);
+assert.equal(loadedPrefs.windFrom,"NW");
+assert.equal(loadedPrefs.surfaceOverride,"hardpack_gravel");
+assert.equal(loadedPrefs.tempF,"42");
+assert.equal(loadedPrefs.filter,"go");
+assert.equal(loadedPrefs.sort,"reserve");
+console.log("Temperature conversion, route filter/sort, and localStorage persistence checks passed");
+
+// --- v7: Route summary bar, reset route prefs, running CSV export ---
+const sumRes=rm.summarizeRouteMatches(fsSample);
+assert.equal(sumRes.count,3);
+assert.equal(sumRes.goCount,2);
+assert.equal(sumRes.deepFatigueCount,1);
+assert.deepEqual(sumRes.topReserve,{name:"A",kmIntoRoute:10,reserve:4});
+
+const rmStore=(()=>{const m=new Map([[rm.ROUTE_PREFS_KEY,'{"kjPerKm":30}']]);return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};})();
+const resetDefaults=rm.clearRoutePrefs(rmStore);
+assert.equal(resetDefaults.kjPerKm,23);
+assert.equal(resetDefaults.windMph,0);
+assert.equal(resetDefaults.surfaceOverride,"default");
+assert.equal(resetDefaults.tempF,"");
+assert.equal(resetDefaults.filter,"all");
+assert.equal(resetDefaults.sort,"route");
+assert.equal(rmStore.getItem(rm.ROUTE_PREFS_KEY),null);
+assert.equal(rm.clearRoutePrefs(null).kjPerKm,23);
+
+const {formatRunsCsv}=require("./web/running");
+const runCsv=formatRunsCsv([
+  {name:'Lake "Calhoun", Loop',km:5.1,grade:0.2,terrain:"paved",targetRecord:1120,paceSecPerKm:220,gapPaceSecPerKm:218,reserve:4.5,id_str:bigId}
+],"top10","km");
+assert.ok(runCsv.startsWith("name,distance_km,grade_pct,terrain,mode,target_sec,pace,gap_pace,reserve_pct,id_str\r\n"));
+assert.ok(runCsv.includes('"Lake ""Calhoun"", Loop"'));
+assert.ok(runCsv.includes("top10"));
+assert.ok(runCsv.includes(bigId));
+console.log("Route summary bar, reset prefs, and running CSV export checks passed");
+
+
 {
   const fit=require("./web/assessment");
   const options={goal:"40 km TT preparation",effort:"During workout",preference:"Prefer flat",
@@ -499,4 +967,17 @@ console.log("Top 10 record comparison checks passed");
   assert.ok(rankCSV([estimate(road,restored,false)],{roadCrr:.0035}).includes('"0.0035"'));
   assert.throws(()=>checkedBackup({profile:{...profile,bikes:[{...defaults.bikes[0],roadCrr:-.1}]},segments:[]}));
   console.log("Independent road and gravel setup checks passed");
+}
+
+{
+  const {runShortlist}=require("./web/running");
+  const origin={lat:45,lon:-93};
+  const trail={...origin,name:"Test",km:5,grade:0,kom:1250,top10:1801,terrain:"technical trail",travel:{minutes:22}};
+  const [result]=runShortlist([trail],origin,{pace:300,trailPace:350,radius:4,terrain:"all",targetMode:"top10",maxTravel:22});
+  assert.equal(result.targetRecord,1801);
+  assert.equal(result.refSecPerKm,350);
+  assert.equal(result.paceSecPerKm,360);
+  assert.throws(()=>assess.checkedLLMSettings({baseUrl:"https://user:pass@example.org/v1"}));
+  assert.throws(()=>assess.checkedLLMSettings({baseUrl:"https://example.org/v1?key=test"}));
+  console.log("Combined trail, transport, Top 10 and endpoint privacy checks passed");
 }

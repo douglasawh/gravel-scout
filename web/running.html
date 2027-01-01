@@ -11,8 +11,9 @@
 <label>Starting point<select id="runBase"></select></label>
 <label>Radius · km<input type="number" min="0.1" max="20016" step="any" id="runRadius" value="15" required></label>
 <label>Display pace<select id="unit"><option value="km">min/km</option><option value="mi">min/mi</option></select></label>
+<label>Target<select id="runTargetMode"><option value="top10">Top 10 cutoff</option><option value="record">Course record (CR)</option></select></label>
 <label>Reference · m:ss/km<input id="reference" value="5:00" maxlength="5" required></label>
-<label>Terrain<select id="runTerrain"><option>All</option><option>Trail</option><option>Road</option><option>Unknown</option></select></label>
+<label>Terrain<select id="runTerrain"><option value="all">All</option><option>Trail</option><option>Road</option><option>Unknown</option><option>paved</option><option>gravel</option><option>smooth dirt</option><option>technical trail</option><option>stairs</option></select></label>
 <label>Trail reference · m:ss/km<input id="trailReference" placeholder="Optional" maxlength="5"></label>
 <label>Sort by<select id="runSort"><option>Reserve</option><option>Travel time</option></select></label>
 <label>Max travel · min<input id="runTravelLimit" type="number" min="0" max="1440" placeholder="Any"></label>
@@ -45,17 +46,27 @@
 <label>Latitude<input type="number" name="lat" min="-90" max="90" step="any" required></label>
 <label>Longitude<input type="number" name="lon" min="-180" max="180" step="any" required></label>
 <label>Average grade · %<input type="number" name="grade" value="0" min="-40" max="40" step="any" required></label>
-<label>Terrain<select name="terrain"><option>Unknown</option><option>Road</option><option>Trail</option></select></label>
-<label>Course record · seconds, m:ss or h:mm:ss<input name="record" maxlength="12"></label>
+<label>Course record (CR) · s, m:ss or h:mm:ss<input name="record" maxlength="12"></label>
+<label>Top 10 cutoff · s, m:ss or h:mm:ss<input name="top10" maxlength="12"></label>
+<label>Strava segment ID / URL<input name="stravaId" maxlength="120" placeholder="Optional"></label>
+<label>Terrain<select name="terrain"><option value="">Unspecified</option><option>Trail</option><option>Road</option><option>Unknown</option><option>paved</option><option>gravel</option><option>smooth dirt</option><option>technical trail</option><option>stairs</option></select></label>
+<label>Approach mode<select name="approachMode"><option value="">Unspecified</option><option>walk</option><option>run</option><option>bike</option><option>transit</option><option>rideshare</option><option>drive</option></select></label>
+<label>Travel time · min<input type="number" name="travelMinutes" min="0" max="1440" step="1"></label>
+<label>Warm-up · km<input type="number" name="warmupKm" min="0" max="200" step="any"></label>
 </div>
+<p><a id="stravaLink" target="_blank" rel="noreferrer" hidden>Open Strava leaderboard ↗</a></p>
+<label>Paste Top 10 (offline parser, ranks 1–10)<textarea id="pasteTop10" rows="3" placeholder="1  Runner A  4:12  4:12 /km&#10;...&#10;10 Runner J  4:55  4:55 /km"></textarea></label>
+<p><button type="button" id="extractTop10">Extract 10th place</button> <span id="top10Status" role="status"></span></p>
+<label>Upload leaderboard screenshot<input type="file" id="uploadTop10Run" accept="image/*"></label>
+<p><button type="button" id="applyTop10RunVision" hidden>Apply #10</button> <span id="top10RunVisionStatus" role="status"></span></p>
 <button class="primary">Save run</button> <button type="button" id="cancelRun">Cancel</button>
 </form></details>
-<nav><strong id="runCount"></strong><div><button id="saveRuns">Export runs</button> <button id="loadRuns">Restore runs</button><input hidden type="file" accept=".json" id="runFile"></div></nav>
-<div class="scroll"><table><thead><tr><th>Start</th><th>Length</th><th>Grade</th><th>Record</th><th>Target pace</th><th>Flat equivalent</th><th>Reserve</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
+<nav><strong id="runCount"></strong><div><button id="saveRuns">Export runs</button> <button type="button" id="saveRunsCsv">Download CSV</button> <button id="loadRuns">Restore runs</button><input hidden type="file" accept=".json" id="runFile"></div></nav>
+<div class="scroll"><table><thead><tr><th>Start</th><th>Length</th><th>Grade</th><th id="runTargetHeading">Top 10</th><th>Target pace</th><th>Flat equivalent</th><th>Reserve</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
 <p>Set a reference pace you can sustain for the distance. Positive reserve means the flat-equivalent target is slower than your reference. The model uses average grade and skips grades beyond ±8%. It does not estimate footing, wind, stops or duration-specific fatigue. Compare similar distances.</p>
 <p>Possible placements come from the Top 10 results list on the cycling page. Runs use separate local storage. Export them before clearing your browser. Map links open OpenStreetMap and share the selected coordinates.</p>
 </main>
 <script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script>
 <script src="trips.js"></script><script src="targets.js"></script><script src="storage.js"></script>
-<script src="running.js"></script><script src="run-ui.js"></script>
+<script src="running.js"></script><script src="assess.js"></script><script src="run-ui.js"></script>
 </html>

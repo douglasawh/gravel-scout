@@ -178,8 +178,9 @@ showRecords();
 function draw(){
   if($("topList").open)showTop();
   const category=data.recordType==="QOM"?"QOM":"KOM";
+  const targetMode=$("targetMode").value;
   $("recordType").value=category;
-  $("recordHeading").textContent=category;
+  $("recordHeading").textContent=targetMode==="top10"?"Top 10":category;
   $("bike").replaceChildren(...p.bikes.map((b,i)=>new Option(b.name,i,false,i===p.active)));
   const group = $("mode").value==="Group", radius = +$("radius").value||80;
   const surface = $("surface").value, duration = $("duration").selectedIndex;
@@ -193,7 +194,7 @@ function draw(){
   $("radius").disabled=!!line||reviewing;$("seeTrip").disabled=!line;
   $("tripBadge").textContent="· "+originPlace().name+" · "+$("corridor").selectedOptions[0].text+(line?" ± "+width+" km":"")+" · "+$("texture").value;
   const candidates = filterRows((isDemo()?demo:data.segments)
-    .map((s,i)=>estimate({...targetView(s,category),i,travel:isDemo()?null:scoutTravel.read(current.origin,s),record:isDemo()?null:findRecord(s),placement:isDemo()?null:findTop(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
+    .map((s,i)=>estimate({...targetView(s,category,targetMode),i,travel:isDemo()?null:scoutTravel.read(current.origin,s),record:isDemo()?null:findRecord(s),placement:isDemo()?null:findTop(s),gap:line?tripGap(s.lat,s.lon,line):null},current,group,selectedWind))
     .filter(s=>texture!==2||s.texture==="Smooth")
     .filter(s=>!group||(s.kom&&s.kom>=current.pair.minMinutes*60))
     .filter(s=>(line?s.gap<=width:reviewing||s.dist<=radius) && (surface==="All"||surface===s.surface)
@@ -234,9 +235,9 @@ function draw(){
     const label=escapeText(s.name)+placementLabel(s.placement,s.kom)+(s.record?" · Possible record "+clock(s.record.seconds)+" ("+s.record.date+")":"")+
       (s.gap==null?"":" · "+s.gap.toFixed(1)+" km off route")+(s.texture?" · "+s.texture:"")+(s.status?" · "+s.status:"")+scoutTravel.label(s.travel);
     const link=s.id?'<a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+s.id+'">'+label+' ↗</a>':label;
-    const reserve=s.outsideCurve?"Outside curve":s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
+    const reserve=s.needsTop10?"Needs Top 10":s.outsideCurve?"Outside curve":s.missingBearing?"Add bearing":s.reserve==null?"Review":'<b class="'+(s.reserve>=0?"good":"bad")+'">'+(s.reserve>0?"+":"")+s.reserve.toFixed(1)+'%</b>';
     const action=(s.reserve==null?"":'<button data-analyze="'+s.i+'">Compare</button> ')+'<button data-map="'+s.i+'">Map</button> '+(isDemo()?"":'<button data-edit="'+s.i+'">Edit</button> <button data-travel="'+s.i+'">Travel</button>');
-    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'% · '+s.terrain+(s.local?' · Local '+clock(s.local.seconds)+' ('+s.local.count+'×)':'')+(s.pr?' · PR '+clock(s.pr)+recordGap(s.pr,s.kom):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
+    return '<tr><td><strong>'+link+'</strong><span>'+s.dist.toFixed(1)+' km away · '+s.surface+' · '+s.grade+'% · '+s.terrain+(s.ttValue?' · TT '+s.ttValue.score:'')+(s.effortType?' · '+s.effortType:'')+(s.opportunityOverride?' · Override':'')+(s.local?' · Local '+clock(s.local.seconds)+' ('+s.local.count+'×)':'')+(s.pr?' · PR '+clock(s.pr)+recordGap(s.pr,s.kom):'')+(s.athletes?' · '+s.athletes+' riders':'')+(selectedWind && s.head!=null?' · '+Math.abs(s.head).toFixed(1)+' km/h '+(s.head>0?'headwind':'tailwind'):'')+'</span></td>'+
       [s.km+" km",clock(s.kom)+(s.komSource==="strava"?"<span>Strava</span>":""),s.speed?(3.6*s.speed).toFixed(1)+" km/h":"—",watts(s.solo),watts(s.assisted),watts(s.available)+(s.source?"<span>"+escapeText(s.source)+"</span>":""),reserve,action].map(c=>"<td>"+c+"</td>").join("")+"</tr>";
   }).join("");
 }
@@ -342,28 +343,84 @@ function segment(i,seed){
     field("lat","Start latitude",s.lat,-90,90)+field("lon","Start longitude",s.lon,-180,180)+
     field("qom","QOM · seconds or h:mm:ss",s.qom?clock(s.qom):"",null,null,true)+
     field("kom","KOM · seconds or h:mm:ss",s.kom?clock(s.kom):"",null,null,true)+
+    field("top10","Top 10 cutoff · s, m:ss or h:mm:ss",s.top10?clock(s.top10):"",null,null,true)+
     '<label>Surface<select name="surface">'+["Gravel","Road","Unknown"].map(v=>'<option '+(v===s.surface?"selected":"")+'>'+v+'</option>').join("")+'</select></label></div>'+
     '<label>Gravel condition<select name="texture">'+["Unknown","Smooth","Mixed","Rough"].map(t=>'<option '+(s.texture===t?"selected":"")+'>'+t+'</option>').join("")+'</select></label>'+
     field("gain","Total ascent · m (optional)",s.gain,0,100000,true)+
     field("heading","Travel bearing · degrees (optional)",s.heading,0,360,true)+
     field("id","Strava segment ID or URL (optional)",s.id,null,null,true)+
+    (s.id?'<p><a target="_blank" rel="noreferrer" href="https://www.strava.com/segments/'+escapeText(s.id)+'">Open Strava leaderboard ↗</a></p>':"")+
+    '<label>Paste Top 10 (offline parser, ranks 1–10)<textarea id="pasteTop10Bike" rows="2" placeholder="1  Rider A  4:12  42.0 km/h&#10;...&#10;10 Rider J  4:55  36.0 km/h"></textarea></label>'+
+    '<p><button type="button" id="extractTop10Bike">Extract 10th place</button> <span id="top10BikeStatus" role="status"></span></p>'+
+    '<label>Upload leaderboard screenshot<input type="file" id="uploadTop10Bike" accept="image/*"></label>'+
+    '<p><button type="button" id="applyTop10BikeVision" hidden>Apply #10</button> <span id="top10BikeVisionStatus" role="status"></span></p>'+
     '<div class="grid">'+field("pr","PR · seconds or h:mm:ss",s.pr?clock(s.pr):"",null,null,true)+
     field("athletes","Rider count (optional)",s.athletes,1,100000000,true)+
     '<label>Status<select name="status">'+["Scouting","Priority","Held","Skip"].map(k=>'<option '+(s.status===k?"selected":"")+'>'+k+'</option>').join("")+'</select></label>'+
+    '<label>Effort type<select name="effortType">'+effortTypes.map(k=>'<option '+((s.effortType||"unknown")===k?"selected":"")+'>'+k+'</option>').join("")+'</select></label>'+
+    '<label><input style="width:auto;display:inline" type="checkbox" name="opportunityOverride" '+(s.opportunityOverride?"checked":"")+'> Manual opportunity override</label>'+
     '<label>QOM last checked<input type="date" name="qomChecked" value="'+escapeText(s.qomChecked||"")+'"></label>'+
     '<label>KOM last checked<input type="date" name="checked" value="'+escapeText(s.checked||"")+'"></label></div>'+
+    '<div class="grid">'+
+    '<label>Approach mode<select name="approachMode"><option value="">Unspecified</option>'+approachModes.map(m=>'<option '+(s.approach?.mode===m?"selected":"")+'>'+m+'</option>').join("")+'</select></label>'+
+    field("travelMinutes","Travel time · min (optional)",s.approach?.travelMinutes,0,1440,true)+
+    field("warmupKm","Warm-up · km (optional)",s.approach?.warmupKm,0,200,true)+'</div>'+
+    field("fatigueNotes","Approach fatigue notes (optional)",s.approach?.fatigueNotes,null,null,true)+
+    field("returnNotes","Return logistics (optional)",s.approach?.returnNotes,null,null,true)+
     '<label>Notes<textarea name="notes" maxlength="500" rows="2">'+escapeText(s.notes||"")+'</textarea></label>'+
     (i==null?"":'<p><button type="button" id="remove">Remove segment</button></p>'),v=>{
       const kom=parseTime(v.kom),qom=parseTime(v.qom),id=parseId(v.id);
       const komSource=kom===s.kom && id===s.id?s.komSource:undefined;
       const qomSource=qom===s.qom && id===s.id?s.qomSource:undefined;
-      const item=validate({...s,...v,komSource,qom,qomSource,gain:v.gain===""?null:+v.gain,heading:v.heading===""?null:+v.heading,id,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom,pr:parseTime(v.pr),athletes:+v.athletes||null});
+      const approach=checkedApproach({mode:v.approachMode||undefined,travelMinutes:v.travelMinutes===""?undefined:+v.travelMinutes,warmupKm:v.warmupKm===""?undefined:+v.warmupKm,fatigueNotes:v.fatigueNotes,returnNotes:v.returnNotes});
+      const item=validate({...s,...v,approach,effortType:v.effortType==="unknown"?undefined:v.effortType,opportunityOverride:v.opportunityOverride==="on",komSource,qom,qomSource,top10:parseTime(v.top10),gain:v.gain===""?null:+v.gain,heading:v.heading===""?null:+v.heading,id,km:+v.km,lat:+v.lat,lon:+v.lon,grade:+v.grade,kom,pr:parseTime(v.pr),athletes:+v.athletes||null});
       if(item.local && (item.id!==s.id||item.lat!==s.lat||item.lon!==s.lon||item.km!==s.km))delete item.local;
       if(item.id && data.segments.some((r,j)=>j!==i&&r.id===item.id)) throw Error("Segment ID already exists.");
       data.segments[i??data.segments.length]=item;
       showReal();
       if(item.status==="Held"||item.status==="Skip")$("state").value="All";
     });
+  if($("extractTop10Bike"))$("extractTop10Bike").onclick=()=>{
+    try{
+      const parsed=parseTop10Leaderboard($("pasteTop10Bike").value);
+      form.elements.namedItem("top10").value=clock(parsed.top10);
+      $("top10BikeStatus").textContent="Extracted "+parsed.count+" rows · #1: "+clock(parsed.rank1)+" · #10: "+clock(parsed.top10)+". Save to keep.";
+    }catch(err){ $("top10BikeStatus").textContent=err.message; }
+  };
+  let pendingBikeTop10=null;
+  if($("applyTop10BikeVision"))$("applyTop10BikeVision").onclick=()=>{
+    if(pendingBikeTop10==null)return;
+    form.elements.namedItem("top10").value=clock(pendingBikeTop10);
+    $("top10BikeVisionStatus").textContent="Applied #10 ("+clock(pendingBikeTop10)+"). Click Save to keep.";
+    $("applyTop10BikeVision").hidden=true;
+    pendingBikeTop10=null;
+  };
+  if($("uploadTop10Bike"))$("uploadTop10Bike").onchange=async e=>{
+    const file=e.target.files?.[0];
+    const status=$("top10BikeVisionStatus"),applyBtn=$("applyTop10BikeVision");
+    pendingBikeTop10=null;applyBtn.hidden=true;
+    if(!file)return;
+    status.textContent="Reading screenshot and calling vision model…";
+    try{
+      const imageDataUrl=await readImageFileAsDataUrl(file);
+      const settings=readStoredLLMSettings();
+      if(!confirm("Send only this screenshot ("+file.name+", "+Math.ceil(file.size/1024)+" KiB) to "+settings.baseUrl+" using "+settings.model+"? Crop out private details first.")){
+        status.textContent="Cancelled. No image sent.";return;
+      }
+      const res=await extractTop10FromScreenshot({imageDataUrl,settings,sport:"Cycling"});
+      pendingBikeTop10=res.top10;
+      const parts=["Preview ("+res.confidence+" confidence, "+res.count+" rows)"];
+      if(res.rank1!=null)parts.push("#1: "+clock(res.rank1));
+      parts.push("#10: "+clock(res.top10));
+      if(res.notes)parts.push(res.notes);
+      status.textContent=parts.join(" · ")+". Click Apply #10 to populate the field.";
+      applyBtn.hidden=false;
+    }catch(err){
+      status.textContent=err.message;
+    }finally{
+      e.target.value="";
+    }
+  };
   if(i!=null) $("remove").onclick=()=>{
     if(confirm("Remove this segment?")){data.segments.splice(i,1);dialog.close();persist();}
   };
@@ -379,15 +436,14 @@ function editRider(draft){
   const times=draft.seconds||durations;
   const b=p.bikes[p.active];
   const tires=b.tires||{width:35,tubeless:true};
-  edit("Rider & bikes",'<p>Edit your weight and power as they change. The 2026 preset uses 185 lb without kit.</p>'+
+  edit("Rider & bikes",'<p>Edit your weight and power as they change. The 2026 preset uses 85.0 kg (187.4 lb, 90-day median) without kit.</p>'+
     field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike or tire setup</label><div class="grid">'+
     field("kg","Bike + cargo · kg",b.kg,1,100)+field("mass","Rider + kit · kg",draft.mass,20,300)+
     field("cda","Rider + bike CdA · m²",b.cda,.1,1.5)+field("crr","Gravel rolling coefficient",b.crr,.001,.1)+
     field("roadCrr","Road rolling coefficient",b.roadCrr??.005,.001,.1)+
     field("hoods","Hoods CdA · m²",b.hoods??.38,.1,1.5)+field("drops","Drops CdA · m²",b.drops??.33,.1,1.5)+
     field("height","Height · cm (optional)",draft.height,80,250,true)+
-    '<button type="button" id="road30">Continental GP5000 · 30 mm tubeless</button>'+
-    '<button type="button" id="gravel35">Schwalbe gravel · 35 mm tubeless</button>'+
+    '<div style="grid-column:1/-1">'+warakinTirePresets.map(x=>'<button type="button" data-tire-preset="'+x.key+'">'+escapeText(x.label)+'</button> ').join("")+'</div>'+
     field("tire","Tire model (optional)",tires.model,null,null,true)+
     field("width","Tire width · mm",tires.width,15,150)+
     field("front","Front PSI (optional)",tires.front,.1,250,true)+field("rear","Rear PSI (optional)",tires.rear,.1,250,true)+
@@ -430,16 +486,20 @@ function editRider(draft){
       p.custom=p.custom||p.sources.some(v=>!["Example","Unverified"].includes(v));
       p.watts=curve;
     });
-  function presetTires(model,width){
-    const f=form.elements;
-    f.tire.value=model;
-    f.width.value=width;
-    f.tubeless.checked=true;
-    f.front.value=f.rear.value="";
-    f.tire.focus();
+  for(const btn of form.querySelectorAll("[data-tire-preset]")){
+    btn.onclick=()=>{
+      const preset=warakinTirePresets.find(x=>x.key===btn.dataset.tirePreset);
+      if(!preset)return;
+      const f=form.elements;
+      f.tire.value=preset.model;
+      f.width.value=preset.width;
+      f.tubeless.checked=preset.tubeless;
+      f.front.value=preset.front??"";
+      f.rear.value=preset.rear??"";
+      if(preset.key==="gravel")f.crr.value=preset.crr;
+      f.tire.focus();
+    };
   }
-  $("gravel35").onclick=()=>presetTires("Schwalbe gravel",35);
-  $("road30").onclick=()=>presetTires("Continental GP5000",30);
 };
 $("upload").onclick=()=>$("file").click();
 $("file").onchange=async e=>{
@@ -554,3 +614,191 @@ $("restoreFile").onchange=async e=>{
 };
 if(data.segments.length) showReal();
 draw();
+
+(()=>{
+  if(!$("routeMatchPanel"))return;
+  let lastRoutePoints=null,lastRouteName="",lastRouteResult=null;
+  const renderRouteMatches=()=>{
+    const tbody=$("rwgpsRows"),table=$("rwgpsTable"),status=$("rwgpsStatus");
+    tbody.replaceChildren();
+    if(!lastRoutePoints){table.hidden=true;lastRouteResult=null;return;}
+    try{
+      const corridor=Math.max(10,Math.min(5000,+$("rwgpsCorridor").value||250));
+      const sort=$("rwgpsSort").value;
+      const targetMode=$("targetMode")?.value||"record";
+      const recordType=data?.recordType||"KOM";
+      const pool=visible;
+      const kjPerKm=Math.max(0,Math.min(80,+$("rwgpsKjPerKm")?.value||23));
+      const windMph=Math.max(0,Math.min(60,+$("rwgpsWindMph")?.value||0));
+      const windFrom=$("rwgpsWindFrom")?.value||"N";
+      const surfaceOverride=$("rwgpsSurfaceOverride")?.value||"default";
+      const tempFRaw=$("rwgpsTempF")?.value??"";
+      const tempC=fahrenheitToCelsius(tempFRaw);
+      const filter=$("rwgpsFilter")?.value||"all";
+      const rho=tempC!=null?airDensityKgM3(tempC):(selectedWind?.temp!=null?airDensityKgM3(selectedWind.temp):1.225);
+      saveRoutePrefs({kjPerKm,windMph,windFrom,surfaceOverride,tempF:tempFRaw,filter,sort});
+      const prof=activeProfile(),bk=prof.bikes[p.active];
+      const res=matchSegmentsToRoute(pool,lastRoutePoints,{corridorMeters:corridor,sort:"route",targetMode,recordType,kjPerKm,windMph,windFrom,surfaceOverride,totalMassKg:prof.mass+bk.kg,cda:bk.cda,rho,group:$("mode")?.value==="Group",durability:prof.durability||defaultDurabilityProfile});
+      const shown=filterAndSortMatches(res.matches,filter,sort);
+      lastRouteResult={...res,matches:shown};
+      const rhoNote=tempC!=null?" · "+tempFRaw+"°F (ρ "+rho.toFixed(3)+")":"";
+      status.textContent=lastRouteName+" · "+res.totalKm.toFixed(1)+" km · "+shown.length+(shown.length!==res.matches.length?"/"+res.matches.length:"")+" segment"+(shown.length===1?"":"s")+" within "+res.corridorMeters+" m"+rhoNote+".";
+      const sum=summarizeRouteMatches(shown);
+      const sumBar=$("rwgpsSummaryBar");
+      if(sumBar)sumBar.textContent=sum.count?sum.count+" matched · "+sum.goCount+" Go · "+sum.deepFatigueCount+" Deep fatigue"+(sum.topReserve?" · Best: "+sum.topReserve.name+" ("+sum.topReserve.kmIntoRoute.toFixed(1)+" km, "+(sum.topReserve.reserve>=0?"+":"")+sum.topReserve.reserve.toFixed(1)+"%)":""):"";
+      table.hidden=shown.length===0;
+      for(const m of shown){
+        const tr=document.createElement("tr");
+        const nameCell=document.createElement("td");
+        const btn=document.createElement("button");
+        btn.type="button";btn.textContent=m.name;btn.dataset.analyze=String(m.index);
+        btn.onclick=()=>{
+          const rowBtn=document.querySelector('#rankRows button[data-analyze="'+m.index+'"]');
+          if(rowBtn)rowBtn.click();
+          else segment(m.index);
+        };
+        nameCell.append(btn);
+        const cells=[
+          m.kmIntoRoute.toFixed(1)+" km",
+          m.fatigue,
+          null,
+          (m.km??0).toFixed(2)+" km",
+          m.targetLabel,
+          m.reserve==null?"—":(m.reserve>=0?"+":"")+m.reserve.toFixed(1)+"% → "+(m.fatigueAdjustedReserve>=0?"+":"")+m.fatigueAdjustedReserve.toFixed(1)+"% (~"+m.estimatedPriorKj+" kJ)",
+          ((m.windDeltaW?(m.windDeltaW>0?"+":"")+m.windDeltaW+" W "+(m.windDeltaW>0?"head":"tail"):"")+(m.windDeltaW&&m.surfaceDeltaW?" · ":"")+(m.surfaceDeltaW?(m.surfaceDeltaW>0?"+":"")+m.surfaceDeltaW+" W Crr":""))||"—",
+          m.ttScore==null?"—":m.ttScore+"/100",
+          m.interruptions==null?"—":String(m.interruptions),
+          [m.worthTrying?"Worth trying":"",...(m.badges||[])].filter(Boolean).join(" · ")||"—"
+        ];
+        cells.forEach((val,i)=>{
+          if(i===2){tr.append(nameCell);return;}
+          const td=document.createElement("td");td.textContent=val;tr.append(td);
+        });
+        tbody.append(tr);
+      }
+    }catch(err){
+      status.textContent=err.message;
+      table.hidden=true;
+    }
+  };
+  $("rwgpsMatchBtn").onclick=async()=>{
+    const status=$("rwgpsStatus");
+    status.textContent="Fetching RideWithGPS route…";
+    try{
+      const r=await fetchRwgpsRoutePoints($("rwgpsUrl").value);
+      lastRoutePoints=r.points;lastRouteName=r.name+" ("+r.source.toUpperCase()+")";
+      renderRouteMatches();
+    }catch(err){
+      status.textContent=err.message;
+    }
+  };
+  $("rwgpsGpxFile").onchange=async e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    try{
+      const xml=await file.text();
+      lastRoutePoints=parseGpxPoints(xml);
+      lastRouteName=file.name;
+      renderRouteMatches();
+    }catch(err){
+      $("rwgpsStatus").textContent=err.message;
+    }finally{e.target.value="";}
+  };
+  $("rwgpsCorridor").oninput=renderRouteMatches;
+  if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").oninput=renderRouteMatches;
+  if($("rwgpsWindMph"))$("rwgpsWindMph").oninput=renderRouteMatches;
+  if($("rwgpsWindFrom"))$("rwgpsWindFrom").onchange=renderRouteMatches;
+  if($("rwgpsSurfaceOverride"))$("rwgpsSurfaceOverride").onchange=renderRouteMatches;
+  if($("rwgpsTempF"))$("rwgpsTempF").oninput=renderRouteMatches;
+  if($("rwgpsFilter"))$("rwgpsFilter").onchange=renderRouteMatches;
+  $("rwgpsSort").onchange=renderRouteMatches;
+  const savedPrefs=readRoutePrefs();
+  if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").value=String(savedPrefs.kjPerKm);
+  if($("rwgpsWindMph"))$("rwgpsWindMph").value=String(savedPrefs.windMph);
+  if($("rwgpsWindFrom"))$("rwgpsWindFrom").value=savedPrefs.windFrom;
+  if($("rwgpsSurfaceOverride"))$("rwgpsSurfaceOverride").value=savedPrefs.surfaceOverride;
+  if($("rwgpsTempF")&&savedPrefs.tempF!=="")$("rwgpsTempF").value=savedPrefs.tempF;
+  if($("rwgpsFilter"))$("rwgpsFilter").value=savedPrefs.filter;
+  if($("rwgpsSort"))$("rwgpsSort").value=savedPrefs.sort;
+  if($("rwgpsCopyTargets"))$("rwgpsCopyTargets").onclick=async()=>{
+    if(!lastRouteResult){$("rwgpsStatus").textContent="Match a route first before copying targets.";return;}
+    const sheet=formatTargetSheet(lastRouteName,lastRouteResult);
+    try{
+      await navigator.clipboard.writeText(sheet);
+      $("rwgpsStatus").textContent="Copied "+lastRouteResult.matches.length+" target(s) to clipboard.";
+    }catch{
+      $("rwgpsStatus").textContent=sheet;
+    }
+  };
+  if($("rwgpsResetPrefs"))$("rwgpsResetPrefs").onclick=()=>{
+    const d=clearRoutePrefs();
+    if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").value=String(d.kjPerKm);
+    if($("rwgpsWindMph"))$("rwgpsWindMph").value=String(d.windMph);
+    if($("rwgpsWindFrom"))$("rwgpsWindFrom").value=d.windFrom;
+    if($("rwgpsSurfaceOverride"))$("rwgpsSurfaceOverride").value=d.surfaceOverride;
+    if($("rwgpsTempF"))$("rwgpsTempF").value=d.tempF;
+    if($("rwgpsFilter"))$("rwgpsFilter").value=d.filter;
+    if($("rwgpsSort"))$("rwgpsSort").value=d.sort;
+    renderRouteMatches();
+    $("rwgpsStatus").textContent="Route settings reset to defaults.";
+  };
+  if($("rwgpsDownloadCsv"))$("rwgpsDownloadCsv").onclick=()=>{
+    if(!lastRouteResult){$("rwgpsStatus").textContent="Match a route first before downloading CSV.";return;}
+    const csv=formatTargetCsv(lastRouteName,lastRouteResult);
+    const slug=String(lastRouteName||"route").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"route";
+    const link=document.createElement("a");
+    link.download=slug+"-targets.csv";
+    link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    $("rwgpsStatus").textContent="Downloaded "+lastRouteResult.matches.length+" target(s) as "+link.download+".";
+  };
+})();
+
+(()=>{
+  if(!$("tpImportPanel"))return;
+  let pendingWeight=null,pendingKjKm=null;
+  const st=$("tpImportStatus");
+  if($("tpMetricsFile"))$("tpMetricsFile").onchange=async e=>{
+    const f=e.target.files?.[0];if(!f)return;
+    try{
+      const res=parseMetricsCsv(await f.text());
+      pendingWeight=res.median90dKg;
+      $("tpApplyWeight").hidden=false;
+      st.textContent=`metrics.csv: ${res.count} weigh-ins (${res.dateRange[0]} to ${res.dateRange[1]}) · latest ${res.latestKg} kg · 90d median ${res.median90dKg} kg (n=${res.count90d}).`;
+    }catch(err){st.textContent=err.message;$("tpApplyWeight").hidden=true;pendingWeight=null;}
+    finally{e.target.value="";}
+  };
+  if($("tpWorkoutsFile"))$("tpWorkoutsFile").onchange=async e=>{
+    const f=e.target.files?.[0];if(!f)return;
+    try{
+      const res=parseWorkoutsCsv(await f.text());
+      pendingKjKm=Math.round(res.medianKjPerKm);
+      if(pendingKjKm<1||pendingKjKm>80)throw Error("Check workout energy units. Expected 1–80 kJ/km.");
+      $("tpApplyKjKm").hidden=false;
+      st.textContent=`workouts.csv: ${res.count} outdoor rides >=5 km (${res.dateRange[0]} to ${res.dateRange[1]}) · mean ${res.meanKjPerKm} / median ${res.medianKjPerKm} kJ/km.`;
+    }catch(err){st.textContent=err.message;$("tpApplyKjKm").hidden=true;pendingKjKm=null;}
+    finally{e.target.value="";}
+  };
+  if($("tpApplyWeight"))$("tpApplyWeight").onclick=()=>{
+    if(pendingWeight==null)return;
+    p.mass=pendingWeight;persist();
+    st.textContent=`Applied rider mass ${pendingWeight} kg (saved locally).`;
+    $("tpApplyWeight").hidden=true;
+  };
+  if($("tpApplyKjKm"))$("tpApplyKjKm").onclick=()=>{
+    if(pendingKjKm==null)return;
+    saveRoutePrefs({...readRoutePrefs(),kjPerKm:pendingKjKm});
+    p.durability={...(p.durability||defaultDurabilityProfile),kjPerKm:pendingKjKm};
+    if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").value=String(pendingKjKm);
+    persist();
+    st.textContent=`Applied ${pendingKjKm} kJ/km default (saved locally).`;
+    $("tpApplyKjKm").hidden=true;
+  };
+  if($("tpResetDefaults"))$("tpResetDefaults").onclick=()=>{
+    p.mass=starterRider().mass;
+    p.durability={...defaultDurabilityProfile};
+    saveRoutePrefs({...readRoutePrefs(),kjPerKm:defaultDurabilityProfile.kjPerKm});
+    if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").value=String(defaultDurabilityProfile.kjPerKm);
+    persist();
+    st.textContent=`Reset mass to ${p.mass} kg and kJ/km to ${defaultDurabilityProfile.kjPerKm}.`;
+  };
+})();

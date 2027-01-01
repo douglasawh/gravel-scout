@@ -15,6 +15,7 @@
 <label>Collection<select id="collection"><option value="demo">Demo · fictional</option><option value="real">My segments</option></select></label>
 <label>Bike<select id="bike"></select></label>
 <label>Record<select id="recordType"><option>KOM</option><option>QOM</option></select></label>
+<label>Target<select id="targetMode"><option value="record">Record (KOM/QOM)</option><option value="top10">Top 10 cutoff</option></select></label>
 <label>Attempt<select id="mode"><option>Solo</option><option value="Group">Two riders</option></select></label>
 <label>Surface<select id="surface"><option>Gravel</option><option>Road</option><option>Unknown</option><option>All</option></select></label>
 <label>Duration<select id="duration"><option>All</option><option>Under 1 min</option><option>1–20 min</option><option>20–60 min</option><option>1 hour +</option></select></label>
@@ -71,7 +72,7 @@
 <nav class="controls">
 <label>Position<select id="position"><option>Bike baseline</option><option>Hoods</option><option>Drops</option></select></label>
 <label>Bike weight uncertainty · ± kg<input type="number" id="weightRange" min="0" max="20" step="0.5" value="2"></label>
-<label>Minimum record · min<input type="number" id="minMinutes" min="0" max="480" value="60"></label>
+<label>Minimum record · min<input type="number" id="minMinutes" min="0" max="480" value="30"></label>
 <label>Approach ridden · km<input type="number" id="approach" min="0" max="2000" step="any" value="0"></label>
 <label>Change pulls at · km<input type="number" id="crossover" min="0" max="2000" step="any" value="200"></label>
 <label>Your early pulls · %<input type="number" id="early" min="0" max="100" value="40"></label>
@@ -108,7 +109,7 @@
 <label>Find name, notes or ID<input type="search" id="query"></label>
 <label>Status<select id="state"><option>Active</option><option>All</option><option>Scouting</option><option>Priority</option><option>Held</option><option>Skip</option></select></label>
 <label>Power<select id="requirement"><option>All</option><option>In range</option><option>Solo viable</option><option>Needs group</option><option>Unranked</option><option>Possible record</option></select></label>
-<label>Sort by<select id="sort"><option>Reserve</option><option>Nearest</option><option>Travel time</option><option>Closest to drive</option><option>Least riders</option><option>Closest PR</option><option>Shortest</option><option>Longest</option></select></label>
+<label>Sort by<select id="sort"><option>Reserve</option><option>Nearest</option><option>Travel time</option><option>Fastest approach</option><option>Closest to drive</option><option>Least riders</option><option>Closest PR</option><option>Shortest</option><option>Longest</option></select></label>
 <label>Distance<select id="ttRange"><option>All</option><option>TT rehearsal · 20–45 km</option></select></label>
 <label>Max travel · min<input id="maxTravel" type="number" min="0" max="1440" placeholder="Any"></label>
 <button id="clearRefine">Reset</button>
@@ -215,6 +216,49 @@
 <p>We model the watts needed to beat the record by one second at a steady speed. Reserve is the share of your available power left over at that pace. Positive values suggest a closer look. Drafting reduces aerodynamic drag only while following. Set the sheltered reduction under Rider & bikes.</p>
 <p>Start distances are straight-line from your starting point. The plot shows direction and distance within the selected radius. Power estimates assume a rolling start, constant grade and your selected wind scenario. Sprints, descents, turns, loose gravel and variable terrain can give misleading results. Check access, crossings and conditions before riding.</p></details>
 <details><summary>Bring in real segments</summary><p>Find a ride segment in <a href="https://www.strava.com/segments/explore" target="_blank" rel="noreferrer">Strava Explore</a>, then use Add segment. No previous effort needed. Or import JSON from the discovery script. Open each unverified entry to confirm surface and selected record. Use Rider & bikes to adjust the starting power curve.</p></details>
+<details id="routeMatchPanel"><summary>Match RideWithGPS route / GPX</summary>
+<nav class="controls">
+<label>RideWithGPS URL or ID<input type="text" id="rwgpsUrl" placeholder="https://ridewithgps.com/routes/12345678"></label>
+<label>Corridor · m<input type="number" id="rwgpsCorridor" min="10" max="5000" step="10" value="250"></label>
+<label>Est. kJ/km<input type="number" id="rwgpsKjPerKm" min="0" max="80" step="1" value="23"></label>
+<label>Wind · mph<input type="number" id="rwgpsWindMph" min="0" max="60" step="1" value="0"></label>
+<label>From<select id="rwgpsWindFrom"><option>N</option><option>NE</option><option>E</option><option>SE</option><option>S</option><option>SW</option><option>W</option><option>NW</option></select></label>
+<label>Surface Crr<select id="rwgpsSurfaceOverride"><option value="default">Default</option><option value="smooth_tarmac">Smooth tarmac (0.004)</option><option value="hardpack_gravel">Hardpack gravel (0.0055)</option><option value="loose_gravel">Loose gravel (0.008)</option><option value="rough_mud">Rough / mud (0.011)</option></select></label>
+<label>Temp · °F<input type="number" id="rwgpsTempF" min="-30" max="125" step="1" placeholder="Auto"></label>
+<label>Show<select id="rwgpsFilter"><option value="all">All</option><option value="go">Go (reserve ≥ 0%)</option><option value="deep_fatigue">Deep fatigue</option></select></label>
+<label>Sort<select id="rwgpsSort"><option value="route">Route order</option><option value="reserve">Best reserve</option><option value="opportunity">Best opportunity</option></select></label>
+</nav>
+<nav class="controls">
+<button type="button" id="rwgpsMatchBtn">Match route</button>
+<button type="button" id="rwgpsCopyTargets">Copy targets</button>
+<button type="button" id="rwgpsDownloadCsv">Download CSV</button>
+<button type="button" id="rwgpsResetPrefs">Reset</button>
+<label>Or upload GPX<input type="file" id="rwgpsGpxFile" accept=".gpx,application/gpx+xml"></label>
+</nav>
+<p id="rwgpsStatus" role="status">Paste a public RideWithGPS route URL or upload a GPX file offline. Zero Strava API scraping or LLM calls.</p>
+<p id="rwgpsSummaryBar" role="status"></p>
+<div class="scroll"><table id="rwgpsTable" hidden><thead><tr><th>Route km</th><th>Fatigue</th><th>Segment</th><th>Len</th><th>Target</th><th>Fresh → Fatigued</th><th>Wind / Crr Δ</th><th>TT</th><th>Stops</th><th>Notes</th></tr></thead><tbody id="rwgpsRows"></tbody></table></div>
+</details>
+<details id="tpImportPanel"><summary>Import TrainingPeaks CSVs (offline · metrics.csv / workouts.csv)</summary>
+<nav class="controls">
+<label>metrics.csv (Weight)<input type="file" id="tpMetricsFile" accept=".csv,text/csv"></label>
+<label>workouts.csv (kJ/km)<input type="file" id="tpWorkoutsFile" accept=".csv,text/csv"></label>
+</nav>
+<nav class="controls">
+<button type="button" id="tpApplyWeight" hidden>Apply 90-day median weight</button>
+<button type="button" id="tpApplyKjKm" hidden>Apply outdoor kJ/km</button>
+<button type="button" id="tpResetDefaults">Reset to defaults</button>
+</nav>
+<p id="tpImportStatus" role="status">Runs strictly offline in this browser. Select metrics.csv or workouts.csv to preview and apply.</p>
+</details>
+<details id="llmPanel"><summary>Screenshot Top 10 parser (optional · keyless endpoint)</summary>
+<nav class="controls">
+<label>Base URL<input type="url" id="llmBaseUrl" placeholder="http://localhost:11434/v1"></label>
+<label>Model<input type="text" id="llmModel" maxlength="120" placeholder="gpt-4o-mini"></label>
+</nav>
+<nav class="controls"><button type="button" id="llmSave">Save parser settings</button></nav>
+<p id="llmStatus" role="status">Optional vision endpoint for user-uploaded leaderboard screenshots only (OpenAI, OpenRouter, Ollama, LM Studio, vLLM). No Strava API data is ever sent. Use a keyless endpoint or a server-side proxy. Do not include credentials in URLs.</p>
+</details>
 <details id="privacy"><summary>Local backup & restore</summary>
 <p>Save all bikes, rider settings, records, saved locations, power values and personal segments to one private JSON file. Imports replace the current collection after confirmation. Road layers, forecast data and temporary ride plans are excluded.</p>
 <button id="backup">Download private backup</button> <button id="restore">Restore backup</button>
@@ -228,6 +272,9 @@
 <p id="analysisLead"></p><p id="planInfo"></p><p id="analysisPR"></p>
 <div class="scroll"><table><thead><tr><th>Surface</th><th>Crr</th><th>Solo W</th><th>Solo time</th><th>Pair W</th><th>Pair time</th></tr></thead><tbody id="analysisRows"></tbody></table></div>
 <p>Watts are required to beat the selected record by one second. Times estimate your fastest steady effort under the selected wind. A dash means no estimate. Gravel scenarios vary the selected rolling resistance by −25% and +50%.</p>
+<nav class="controls"><label>What-if prior work · kJ<input type="number" id="priorKjInput" min="0" max="10000" step="100" value="0"></label><span id="priorKjStatus" role="status"></span></nav>
+<nav class="controls"><label>Manual bearing · °<input type="number" id="manualBearingInput" min="0" max="360" step="1" placeholder="Optional"></label><label>Surface Crr<select id="detailSurfaceOverride"><option value="default">Default</option><option value="smooth_tarmac">Smooth tarmac (0.004)</option><option value="hardpack_gravel">Hardpack gravel (0.0055)</option><option value="loose_gravel">Loose gravel (0.008)</option><option value="rough_mud">Rough / mud (0.011)</option></select></label><span id="detailAdjustStatus" role="status"></span></nav>
+<div id="windSensStrip" class="scroll"></div>
 <p id="uncertainty"></p>
 <h3>Rider fit</h3>
 <div class="grid">
@@ -238,7 +285,7 @@
 <p><strong>Record opportunity</strong> <span id="fitRecord"></span></p>
 <p><strong>Training fit</strong> <span id="fitTraining"></span></p>
 <details id="aiPanel">
-<summary>Optional model assessment</summary>
+<summary>Optional model assessment · fictional demo only</summary>
 <p id="aiProvider"></p>
 <p>Review the instructions and summary below before sending them to the configured model. Provider charges and retention may apply. Verify advice independently. Rankings stay local.</p>
 <pre id="aiPreview" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
@@ -247,8 +294,8 @@
 </details>
 <button id="closeAnalysis" class="primary">Close</button>
 </dialog>
-<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="running.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="route-match.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
-<script src="analysis.js"></script><script src="assessment.js"></script><script src="details.js"></script>
+<script src="analysis.js"></script><script src="assessment.js"></script><script src="assess.js"></script><script src="tp-import.js"></script><script src="details.js"></script>
 <script src="curve.js"></script>
 </html>

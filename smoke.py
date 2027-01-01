@@ -36,7 +36,7 @@ with sync_playwright() as api:
     assert page.input_value("#mode") == "Solo"
     page.select_option("#mode", "Group")
     assert page.inner_text("#summary") != before
-    assert page.locator("[data-analyze]").count() == 1
+    assert page.locator("[data-analyze]").count() == 2
     page.click("#strategy summary")
     page.fill("#approach","161")
     page.press("#approach","Tab")
@@ -66,7 +66,7 @@ with sync_playwright() as api:
     page.select_option("[name=status]", "Priority")
     page.fill("[name=notes]", "spring gravel")
     page.select_option("[name=surface]", "Gravel")
-    page.click("text=Save changes")
+    page.get_by_role("button", name="Save changes").click()
     assert "KOM 02:05" in page.inner_text("#detail")
     page.select_option("#recordType", "QOM")
     assert "QOM 02:32" in page.inner_text("#detail")
@@ -148,7 +148,7 @@ with sync_playwright() as api:
     page.select_option("[name=source1]", "Interrupted")
     page.check("[name=newBike]")
     page.fill("[name=name]", "Second bike")
-    page.click("text=Save changes")
+    page.get_by_role("button", name="Save changes").click()
     assert page.locator("#bike option").count() == 2
     page.click("#curvePanel summary")
     assert "1 imported" in page.inner_text("#curveInfo")
@@ -170,12 +170,12 @@ with sync_playwright() as api:
     page.get_by_role("heading",name="Restored").wait_for()
     upload({"format":"scout-power-1","name":"Sample curve","seconds":[5,12,20,300],"watts":[990,840,740,300],"massKg":78,"sources":["Imported"]*3+["Estimated"]})
     assert page.input_value("[name=w1]")=="840"
-    page.click("text=Save changes")
+    page.get_by_role("button", name="Save changes").click()
     page.reload()
     assert "Sample curve" in page.text_content("#lead"), page.text_content("#lead")
     assert page.locator("#curveInputs div").count()==4
     upload({"wattsBySecond":{"18000":180,"21600":180,"28800":160}})
-    page.click("text=Save changes")
+    page.get_by_role("button", name="Save changes").click()
     page.reload()
     assert page.locator("#curveInputs div").count()==7
     assert "160 W" in page.text_content("#curveInputs")
@@ -229,7 +229,7 @@ with sync_playwright() as api:
     page.fill("[name=mass]", "80")
     page.fill("[name=mftp]", "250")
     page.fill("[name=frcKj]", "20")
-    page.click("text=Save changes")
+    page.get_by_role("button", name="Save changes").click()
     page.reload()
     page.click("#profile")
     assert page.input_value("[name=mftp]")=="250"
@@ -237,7 +237,7 @@ with sync_playwright() as api:
     page.click("#terrain summary")
     page.click("#curvePanel summary")
     page.click("#loadStarter")
-    assert page.input_value("[name=mass]")=="83.915"
+    assert float(page.input_value("[name=mass]"))==85.0
     assert page.input_value("[name=w0]")=="1010"
     page.click("#cancel")
     page.click("#profile")
@@ -245,11 +245,11 @@ with sync_playwright() as api:
     assert page.input_value("[name=mftp]")=="250"
     page.click("#cancel")
     page.click("#loadStarter")
-    page.click("text=Save changes")
+    page.get_by_role("button", name="Save changes").click()
     page.reload()
     page.click("#profile")
     assert page.input_value("[name=mftp]")=="237"
-    assert page.input_value("[name=mass]")=="83.915"
+    assert float(page.input_value("[name=mass]"))==85.0
     assert page.locator("#bike option").count()==2
     page.click("#cancel")
     page.click("#terrain summary")
@@ -266,27 +266,29 @@ with sync_playwright() as api:
     page.click("#profile")
     page.fill("[name=front]","40")
     page.fill("[name=roadCrr]","0.004")
-    page.click("#road30")
+    page.click('[data-tire-preset="road"]')
     assert page.input_value("[name=width]")=="30"
-    assert page.input_value("[name=front]")==""
+    assert page.input_value("[name=front]")=="70"
     assert page.input_value("[name=roadCrr]")=="0.004"
-    page.click("#gravel35")
+    page.click('[data-tire-preset="gravel"]')
     assert page.input_value("[name=width]")=="35"
     assert page.is_checked("[name=tubeless]")
     page.click("#cancel")
     page.click('a[href="running.html"]')
+    page.wait_for_selector("#runTargetMode")
     page.click("#runTravel summary")
     page.fill("#runPlace","Charlotte")
     page.fill("#runLat","35.2271")
     page.fill("#runLon","-80.8431")
     page.click("#runAddBase")
-    assert "Charlotte" in page.inner_text("#runLabel")
+    assert "Charlotte" in page.text_content("#runLabel")
     assert page.locator("#runs tr").count()==0
     page.reload()
-    assert "Charlotte" in page.inner_text("#runLabel")
+    assert "Charlotte" in page.text_content("#runLabel")
     page.select_option("#runBase",label="Tokyo · Shinjuku")
     page.wait_for_selector("#runs tr")
     assert "Test route" not in page.inner_text("#runs")
+    page.select_option("#runTargetMode","record")
     page.get_by_text("Use example", exact=True).first.click()
     page.fill("[name=title]","Test 5k")
     page.fill("[name=km]","5")

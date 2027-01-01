@@ -22,11 +22,11 @@ def segment_ids(text):
     ids = {}
     for entry in entries:
         if isinstance(entry, dict):
-            entry = entry.get("id")
+            entry = entry.get("id_str") if entry.get("id_str") is not None else entry.get("id")
             if entry is None:
                 continue
         match = re.fullmatch(
-            r"(?:https://(?:www\.)?strava\.com/segments/)?([1-9][0-9]{0,15})/?(?:[?#].*)?",
+            r"(?:https://(?:www\.)?strava\.com/segments/)?([1-9][0-9]{0,19})/?(?:[?#].*)?",
             str(entry))
         if not match:
             raise ValueError("Expected segment IDs or Strava segment links.")

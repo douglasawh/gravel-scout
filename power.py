@@ -11,12 +11,26 @@ import sys
 DURATIONS = (1, 5, 15, 30, 60, 120, 180, 300, 600, 1200, 3600, 5400, 7200, 10800, 14400, 18000, 21600, 28800)
 
 
+def dedupe_samples(samples):
+    """Sort by timestamp and keep the latest valid power sample per second."""
+    by_stamp = {}
+    for stamp, watts in samples:
+        valid = watts is not None and 0 <= watts <= 3500
+        if stamp not in by_stamp:
+            by_stamp[stamp] = watts
+        else:
+            prev_valid = by_stamp[stamp] is not None and 0 <= by_stamp[stamp] <= 3500
+            if valid or not prev_valid:
+                by_stamp[stamp] = watts
+    return sorted(by_stamp.items())
+
+
 def peaks(samples):
     # Only continuous windows. Do not join intervals across pauses or files.
     result = {}
     previous = None
     sums = [0]
-    for stamp, watts in samples:
+    for stamp, watts in dedupe_samples(samples):
         if previous is None or stamp != previous + 1:
             sums = [0]
         previous = stamp
@@ -31,6 +45,48 @@ def peaks(samples):
             if total > result.get(seconds, 0):
                 result[seconds] = total
     return {t: round(total/t) for t, total in result.items()}
+
+
+def elapsed_peaks(samples, durations=DURATIONS):
+    """Elapsed-time mean power over [t, t+d) treating pauses/gaps as 0 W."""
+    clean = [(stamp, watts) for stamp, watts in dedupe_samples(samples)
+             if watts is not None and 0 <= watts <= 3500]
+    if not clean:
+        return {}
+    span = clean[-1][0] - clean[0][0] + 1
+    result = {}
+    n = len(clean)
+    for seconds in durations:
+        if seconds > span:
+            break
+        left = 0
+        window_sum = 0.0
+        best_sum = 0.0
+        for right in range(n):
+            rt, rw = clean[right]
+            window_sum += rw
+            while clean[left][0] <= rt - seconds:
+                window_sum -= clean[left][1]
+                left += 1
+            if window_sum > best_sum:
+                best_sum = window_sum
+        if best_sum > 0:
+            result[seconds] = round(best_sum / seconds)
+    return result
+
+
+def peaks_with_flags(samples, durations=DURATIONS):
+    """Prefer strictly continuous peaks; fill gap-broken durations as interrupted elapsed-time."""
+    deduped = dedupe_samples(samples)
+    continuous = peaks(deduped)
+    elapsed = elapsed_peaks(deduped, durations)
+    out = {}
+    for seconds in durations:
+        if seconds in continuous:
+            out[seconds] = {"watts": continuous[seconds], "interrupted": False}
+        elif seconds in elapsed:
+            out[seconds] = {"watts": elapsed[seconds], "interrupted": True}
+    return out
 
 
 MAX_FILE = 64 * 1024 * 1024
@@ -120,15 +176,16 @@ def inventory(path):
 
 def summarize(source, since=None, until=None, coverage=False):
     best = {}
+    interrupted = {}
     seen = used = errors = 0
     days = set()
     for raw in inputs(source):
         seen += 1
         try:
             samples = decode(raw, since, until)
-            effort = peaks(samples)
-            if coverage and effort:
-                days.update(stamp // 86400 for stamp, watts in samples
+            flagged = peaks_with_flags(samples)
+            if coverage and flagged:
+                days.update(stamp // 86400 for stamp, watts in dedupe_samples(samples)
                             if watts is not None and 0 <= watts <= 3500)
         except ImportError:
             raise
@@ -136,10 +193,15 @@ def summarize(source, since=None, until=None, coverage=False):
             errors += 1
             print(f"Skipped input #{seen} ({type(exc).__name__})", file=sys.stderr)
             continue
-        if effort:
+        if flagged:
             used += 1
-        for seconds, watts in effort.items():
-            best[seconds] = max(watts, best.get(seconds, 0))
+        for seconds, info in flagged.items():
+            w, is_int = info["watts"], info["interrupted"]
+            if seconds not in best or w > best[seconds]:
+                best[seconds] = w
+                interrupted[seconds] = is_int
+            elif w == best[seconds] and not is_int:
+                interrupted[seconds] = False
     print(f"{used} of {seen} FIT files contributed power. {errors} decode errors.", file=sys.stderr)
     if days:
         dates = [datetime.fromtimestamp(day * 86400, timezone.utc).date() for day in sorted(days)]
