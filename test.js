@@ -1206,3 +1206,66 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   assert.equal(conflicts(points,[0,60],[event],{...options,start:11*minute}).length,0);
   console.log("Actual ride progress, goal pace and remaining events passed");
 }
+
+{
+  const rideEvents=require("./web/events");
+  const {evaluateRide,formatDuration,formatOffset}=require("./web/ride-metrics");
+  const {validatePreparedRide}=require("./web/offline-ride");
+  const fs=require("fs");
+  const minute=60000;
+
+  // 60 km synthetic acceptance test (handover)
+  const c60=rideEvents.rideClock(60,20,[{km:20,minutes:15,speed:40},{km:40,minutes:5,speed:20}]);
+  assert.equal(c60.elapsed,170*minute); // 2h 50m planned elapsed finish
+  const a60=evaluateRide(rideEvents,c60,{km:20,actualMs:rideEvents.parseElapsed("1:10"),leaving:false,goalMinutes:180});
+  const l60=evaluateRide(rideEvents,c60,{km:20,actualMs:rideEvents.parseElapsed("1:25"),leaving:true,goalMinutes:180});
+  assert.equal(a60.planFinish,180*minute);
+  assert.equal(l60.planFinish,180*minute);
+  assert.equal(a60.requiredDisplay1,26.7);
+  assert.equal(l60.requiredDisplay1,26.7);
+  assert.equal(a60.remaining,40);
+  assert.equal(a60.nextCheckpoint.km,40);
+
+  // 80 km synthetic acceptance test (addendum)
+  const c80=rideEvents.rideClock(80,30,[{km:60,minutes:5,speed:30}]);
+  const r80=evaluateRide(rideEvents,c80,{km:40,actualMs:rideEvents.parseElapsed("1:18"),leaving:false,goalMinutes:160});
+  assert.equal(r80.delta,-2*minute); // 2 minutes ahead of even-paced 30 km/h schedule
+  assert.equal(formatOffset(r80.delta," ahead"," behind"),"0:02:00 ahead");
+  assert.equal(r80.stops,5*minute);
+  assert.equal(Number(r80.requiredExact.toFixed(2)),31.17);
+  assert.equal(formatDuration(r80.paceFinish),"2:41:00"); // 78 + 78 + 5 min at current moving speed
+  assert.equal(formatDuration(r80.planFinish),"2:43:00"); // 78 + 80 + 5 min at planned leg speed
+
+  // Hours >24, finished ride, missed checkpoints, unplanned stops, route deviation
+  const longRide=evaluateRide(rideEvents,c60,{km:60,actualMs:rideEvents.parseElapsed("25:01:02"),leaving:false,goalMinutes:180});
+  assert.equal(longRide.finished,true);
+  assert.equal(formatDuration(longRide.planFinish),"25:01:02");
+  const missed=evaluateRide(rideEvents,c60,{km:45,actualMs:rideEvents.parseElapsed("2:30"),leaving:false,goalMinutes:180,unplannedStopMinutes:10,offRoute:true,loggedCheckpointKms:[]});
+  assert.equal(missed.missedCheckpoints.length,2);
+  assert.equal(missed.missedCheckpoints[0].km,20);
+  assert.equal(missed.missedCheckpoints[1].km,40);
+  assert.equal(missed.unplannedStopMs,10*minute);
+  assert.equal(missed.offRoute,true);
+  assert.ok(missed.eventWarning.toLowerCase().includes("unavailable"));
+
+  // Offline prepared ride validation
+  const validRide=validatePreparedRide({
+    format:"scout-offline-ride-1",routeName:"Test 80",points:[{lat:0,lon:0},{lat:0,lon:0.72}],
+    totalKm:80,track:"a".repeat(64),pacing:{format:"scout-pacing-1",track:"a".repeat(64),speed:30,goal:160,splits:[{km:60,minutes:5,speed:30}]}
+  });
+  assert.equal(validRide.eventStatus,"unavailable");
+  assert.throws(()=>validatePreparedRide({format:"wrong"}),/format/);
+
+  // Service worker allowlist and privacy checks (static)
+  const sw=fs.readFileSync("./web/sw.js","utf8");
+  assert.ok(sw.includes("SHELL_PATHNAMES.has(url.pathname)"));
+  assert.ok(sw.includes("if (!isAllowlistedRequest(request)) return;"));
+  assert.ok(sw.includes("url.search !== \"\""));
+  assert.ok(/oauth/i.test(sw)&&/ticketmaster/i.test(sw)&&/\.gpx/i.test(sw));
+
+  // Garmin independence: ride-metrics.js has zero DOM, IndexedDB, or Service Worker refs
+  const metricsSrc=fs.readFileSync("./web/ride-metrics.js","utf8");
+  assert.ok(!/\b(document|window|indexedDB|navigator|serviceWorker|localStorage)\b/.test(metricsSrc));
+
+  console.log("Ride Mode 60 km / 80 km acceptance, edge cases, SW allowlist, and pure math checks passed");
+}
