@@ -36,6 +36,9 @@ with sync_playwright() as api:
     assert "0:15:00 stopped" in ep.inner_text("#paceSummary")
     assert "inside goal" in ep.inner_text("#paceSummary")
     assert "Arrive" in ep.inner_text("#paceRows output")
+    ep.click("#rideSheet summary")
+    sheet = ep.frame_locator("#sheetPreview")
+    sheet.get_by_text("No events loaded.", exact=False).first.wait_for()
     ep.fill("#paceGoal", "90")
     assert "over goal" in ep.inner_text("#paceSummary")
     assert "Last leg needs 80.2 km/h" in ep.inner_text("#paceSummary")
@@ -44,6 +47,7 @@ with sync_playwright() as api:
     ep.fill("#paceRows input >> nth=0", "41")
     assert "increasing distances" in ep.inner_text("#eventStatus")
     assert not ep.inner_text("#paceSummary")
+    assert not ep.is_visible("#rideSheet")
     ep.click("#paceRows button")
     ep.fill("#eventSpeed", "30")
     ep.fill("#paceGoal", "")
@@ -72,7 +76,7 @@ with sync_playwright() as api:
     assert "0 potential conflicts" in ep.inner_text("#eventStatus")
     ep.fill("#eventDeparture", "2027-04-01T08:30")
     assert ep.locator("#eventHits li").count() == 1
-    ep.click("#eventPanel details summary")
+    ep.click("#eventPanel details:not(#rideSheet) > summary")
     for field, value in (("Name", "Street closure"), ("Lat", "0"), ("Lon", "0.09"),
                          ("Start", "2027-04-01T08:00"), ("End", "2027-04-01T09:00")):
         ep.fill("#event" + field, value)
@@ -82,6 +86,41 @@ with sync_playwright() as api:
     ep.click("#paceAdd")
     ep.fill("#paceRows input >> nth=1", "20")
     assert "0:20:00 stopped" in ep.inner_text("#paceSummary")
+    ep.fill(".cueLabel", "Water <img src=x>")
+    assert ep.input_value("#sheetMode") == "elapsed"
+    assert not ep.is_visible("#sheetTitle")
+    ep.select_option("#sheetMode", "personal")
+    ep.fill("#sheetTitle", "Training & test")
+    ep.select_option("#sheetInterval", "10")
+    sheet.get_by_text("Leave · Water <img src=x>", exact=True).wait_for()
+    assert sheet.locator("img,script").count() == 0
+    assert sheet.locator("tr.warning").count() == 2
+    with ep.expect_download() as pending:
+        ep.click("#saveSheet")
+    download = pending.value
+    assert download.suggested_filename == "personal-ride-sheet.html"
+    html = download.path().read_text()
+    assert all(term not in html for term in ("dummy", "loop.gpx", "imageDataUrl", "apikey", "longitude", "latitude"))
+    assert "Street closure" in html and "Test Stadium" in html and "Distance check" in html
+    assert "Water &lt;img src=x&gt;" in html
+    assert ep.is_enabled("#printSheet")
+    ep.select_option("#sheetMode", "elapsed")
+    sheet.get_by_text("Leave · Checkpoint 1", exact=True).wait_for()
+    with ep.expect_download() as neutral:
+        ep.click("#saveSheet")
+    assert neutral.value.suggested_filename == "ride-sheet.html"
+    clean = neutral.value.path().read_text()
+    assert all(term not in clean for term in ("Local time", "2027", "Apr ", "8:30 AM", "Test Stadium",
+        "Test City", "Street closure", "Water", "Training &amp; test", "dummy", "loop.gpx"))
+    assert "Nearby event" in clean and "Distance check" in clean
+    offline = browser.new_page(viewport={"width":390,"height":850})
+    offline.set_content(clean)
+    assert offline.evaluate("document.body.scrollWidth <= innerWidth")
+    assert offline.pdf(format="A4").startswith(b"%PDF")
+    offline.close()
+    ep.select_option("#sheetMode", "personal")
+    ep.click("#rideSheet summary")
+    ep.wait_for_function("document.querySelector('#sheetMode').value === 'elapsed'")
     assert ep.locator("#departureRows tr").count() == 9
     assert event_requests == ["GET"]
     ep.set_viewport_size({"width": 390, "height": 850})

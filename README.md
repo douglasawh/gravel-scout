@@ -400,6 +400,15 @@ Use **Add checkpoint** to change pace or plan a stop. The first checkpoint defau
 
 Enter an optional elapsed goal in minutes to see the time margin and the moving speed needed on the last leg, rounded up to the next tenth of a km/h. This assumes you follow the earlier legs and stops as planned. Checkpoint times and finish estimates work offline without event data.
 
+### Print or save a ride sheet
+
+With a route and departure selected, open **Preview, print or save ride sheet**. Add optional distance checks every 10, 20, 25 or 50 km. The sheet lists each stop and restart separately and places event warnings in ride order. Save standalone HTML for an offline copy or use **Print / PDF**. No event search is required.
+
+- **Elapsed only** is the default. The sheet uses a generic title and numbered checkpoints. It excludes dates, clock times, city and event names, custom labels and the route file name. It retains distances, speeds, elapsed times and anonymous warnings. Review these before sharing.
+- **Personal** adds your title, checkpoint names, event names, local times, dates and search status. Keep this version private. Closing the preview or changing routes resets the mode.
+
+Both versions are built locally without the track, credentials or stored rider profile. Disable print headers and footers to avoid adding a browser address and print date. The optional Ticketmaster search separately sends the city and a date range to the provider. Use manual entries for a fully offline event check.
+
 ### Event search
 
 The initial settings flag passes within 500 m from one hour before an event until one hour after it ends. Change the time on the same day to compare departures without another search.

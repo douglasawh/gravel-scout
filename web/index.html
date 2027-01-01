@@ -252,6 +252,7 @@
 <label>Route km<input type="number" min="0" step="any"></label>
 <label>Stop · min<input type="number" min="0" max="720" value="0" step="any"></label>
 <label>Next leg · km/h<input class="nextSpeed" type="number" min="1" max="150" step="any"></label>
+<label>Checkpoint name<input class="cueLabel" type="text" maxlength="80" placeholder="Aid station"></label>
 <button type="button">Remove checkpoint</button>
 <output></output>
 </div>
@@ -262,6 +263,18 @@
 <label>Elapsed goal · min (optional)<input id="paceGoal" type="number" min="1" step="any"></label>
 </nav>
 <p id="paceSummary" role="status"></p>
+<details id="rideSheet" hidden>
+<summary>Preview, print or save ride sheet</summary>
+<nav class="controls">
+<label>Sheet details<select autocomplete="off" id="sheetMode"><option value="elapsed">Elapsed only</option><option value="personal">Personal · dates, times and names</option></select></label>
+<label id="titleField" hidden>Ride title<input type="text" maxlength="100" id="sheetTitle" autocomplete="off" placeholder="Ride plan"></label>
+<label>Distance checks<select id="sheetInterval"><option value="0">Checkpoints only</option><option value="10">Every 10 km</option><option value="20">Every 20 km</option><option value="25">Every 25 km</option><option value="50">Every 50 km</option></select></label>
+<button type="button" id="printSheet" disabled>Print / PDF</button>
+<button type="button" id="saveSheet">Save offline HTML</button>
+</nav>
+<p>Elapsed only omits dates, clock times, place names and custom labels. Personal includes those details. Both omit the track, route file name and API key. Review the preview before sharing. Disable browser print headers and footers to omit the page address and print date.</p>
+<iframe id="sheetPreview" title="Ride sheet preview" sandbox="allow-same-origin allow-modals"></iframe>
+</details>
 </section>
 <p id="eventStatus" role="status">Load a GPX or RideWithGPS route first.</p>
 <ol id="eventHits"></ol>

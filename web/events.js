@@ -81,6 +81,86 @@ const rideEvents=(()=>{
     return hits.sort((a,b)=>a.eta-b.eta);
   }
 
+  // Only explicit labels and timing data enter the sheet. Never copy the page,
+  // route geometry, file name, account fields or provider request into it.
+  function rideRows(clock,start,hits,labels=[],interval=0){
+    const rows=[{km:0,ms:0,label:"Start",note:"Ride at "+clock.legs[0].speed+" km/h"}];
+    clock.legs.forEach((leg,i)=>{
+      const next=clock.legs[i+1];
+      const label=next?labels[i]||"Checkpoint "+(i+1):"Finish";
+      const note=next?"Next leg at "+next.speed+" km/h":"";
+      if(leg.leave>leg.arrive){
+        rows.push({km:leg.end,ms:leg.arrive,label,note:"Stop for "+Number(((leg.leave-leg.arrive)/60000).toFixed(2))+" min"});
+        rows.push({km:leg.end,ms:leg.leave,label:"Leave · "+label,note});
+      }else rows.push({km:leg.end,ms:leg.arrive,label,note});
+    });
+    const total=clock.legs.at(-1).end;
+    if([10,20,25,50].includes(interval)){
+      for(let km=interval;km<total;km+=interval){
+        if(clock.legs.some(leg=>Math.abs(leg.end-km)<0.05))continue;
+        rows.push({km,ms:clock.arrivalAt(km),label:"Distance check",note:""});
+      }
+    }
+    for(const hit of hits){
+      rows.push({km:hit.km,ms:hit.eta-start,label:hit.event.name,warning:true,
+        note:"Event nearby · "+Math.round(hit.distance)+" m away"+(hit.event.estimated?" · end time estimated":"")});
+    }
+    return rows.sort((a,b)=>a.ms-b.ms||a.km-b.km);
+  }
+
+  function sheetHtml(title,summary,coverage,start,rows,formatTime,duration){
+    const doc=document.implementation.createHTMLDocument(title);
+    const meta=doc.createElement("meta");
+    meta.name="viewport";meta.content="width=device-width, initial-scale=1";
+    doc.head.append(meta);
+    const charset=doc.createElement("meta");
+    charset.setAttribute("charset","utf-8");doc.head.prepend(charset);
+    doc.documentElement.lang="en";
+    function add(parent,tag,text){
+      const el=doc.createElement(tag);
+      el.textContent=text;
+      parent.append(el);
+      return el;
+    }
+    add(doc.head,"style",`
+      body{font:15px/1.4 system-ui,sans-serif;color:#16342e;margin:4%;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+      h1{font-size:1.65rem;line-height:1.15;margin:.3em 0}
+      small{font-weight:700;letter-spacing:.1em}
+      table{width:100%;border-collapse:collapse}
+      th,td{text-align:left;vertical-align:top;padding:.6em .35em;border-bottom:1px solid #becbc6}
+      th{border-bottom:2px solid #16342e}td:first-child{font-weight:700}
+      td:nth-last-child(2){white-space:nowrap}td:last-child{width:42%}
+      strong{display:block}tr{break-inside:avoid}
+      .warning{color:#8d330b;background:#fff2e8}
+      @media screen and (max-width:540px){
+        body{font-size:13px;margin:3%}td:last-child{width:35%}th,td{padding:.5em .2em}
+      }
+      @media print{body{font-size:10pt;margin:0}thead{display:table-header-group}h1,p{break-after:avoid}}
+      @page{margin:14mm}
+    `);
+    add(doc.body,"small","GRAVEL SCOUT / RIDE SHEET");
+    add(doc.body,"h1",title);
+    add(doc.body,"strong",summary);
+    add(doc.body,"p",coverage);
+    const table=doc.createElement("table");doc.body.append(table);
+    const header=table.createTHead().insertRow();
+    const columns=formatTime?["Km","Local time","Elapsed","Cue"]:["Km","Elapsed","Cue"];
+    for(const name of columns)add(header,"th",name);
+    const body=table.createTBody();
+    for(const item of rows){
+      const tr=body.insertRow();
+      if(item.warning)tr.className="warning";
+      tr.insertCell().textContent=item.km.toFixed(1);
+      if(formatTime)tr.insertCell().textContent=formatTime(start+item.ms);
+      tr.insertCell().textContent=duration(item.ms);
+      const cue=tr.insertCell();
+      add(cue,"strong",(item.warning?"Check · ":"")+item.label);
+      cue.append(item.note);
+    }
+    add(doc.body,"p","Times are estimates. Verify closures and access before departure. This sheet contains no navigation instructions.");
+    return "<!doctype html>"+doc.documentElement.outerHTML;
+  }
+
   function localMinute(ms){
     const date=new Date(ms);
     return new Date(ms-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
@@ -203,7 +283,7 @@ const rideEvents=(()=>{
     const checkpoints=$("paceRows"),summary=$("paceSummary");
     function plan(speed){
       const splits=Array.from(checkpoints.children,row=>{
-        const [km,minutes,speed]=Array.from(row.querySelectorAll("input"),el=>el.valueAsNumber);
+        const [km,minutes,speed]=Array.from(row.querySelectorAll('input[type="number"]'),el=>el.valueAsNumber);
         return {km,minutes,speed};
       });
       return rideClock(km.at(-1),speed,splits);
@@ -235,7 +315,7 @@ const rideEvents=(()=>{
     $("paceAdd").onclick=()=>{
       if(!km.at(-1))return;
       const row=$("paceTemplate").content.firstElementChild.cloneNode(true);
-      const [at,,next]=row.querySelectorAll("input");
+      const [at,,next]=row.querySelectorAll('input[type="number"]');
       const prev=checkpoints.lastElementChild;
       const origin=prev?prev.querySelector("input").valueAsNumber:0;
       at.value=String(Math.round((origin+km.at(-1))*500)/1000);
@@ -246,7 +326,49 @@ const rideEvents=(()=>{
     };
     checkpoints.oninput=render;
     $("paceGoal").oninput=render;
+    const preview=$("sheetPreview"),sheet=$("rideSheet");
+    let currentPlan=null;
+    function updateSheet(){
+      if(!currentPlan||!sheet.open)return;
+      const {clock,start,hits,radius,buffer}=currentPlan;
+      const personal=$("sheetMode").value==="personal";
+      $("titleField").hidden=!personal;
+      const title=personal&&$("sheetTitle").value.trim()||"Ride plan";
+      const labels=Array.from(checkpoints.querySelectorAll(".cueLabel"),el=>el.value.trim());
+      const rows=rideRows(clock,start,hits,personal?labels:[],Number($("sheetInterval").value));
+      if(!personal)for(const row of rows)if(row.warning)row.label="Nearby event";
+      const coverage=status.textContent+" · "+radius+" m radius · "+buffer+" min buffer. "+
+        (personal&&source.textContent?source.textContent+" ":"")+"Only loaded events are checked.";
+      const goal=$("paceGoal").valueAsNumber;
+      const neutral=clock.legs.at(-1).end.toFixed(2)+" km · "+duration(clock.elapsed)+" elapsed · "+
+        duration(clock.stopped)+" stopped";
+      const text=(personal?summary.textContent:neutral)+(goal>0?" · Goal "+duration(goal*60000):"");
+      const dates=new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"});
+      $("printSheet").disabled=true;
+      preview.srcdoc=sheetHtml(title,text,coverage,start,rows,personal?ms=>dates.format(ms):null,duration);
+    }
+    preview.onload=()=>{$("printSheet").disabled=!currentPlan;};
+    function resetSheet(){
+      $("sheetMode").value="elapsed";
+      $("titleField").hidden=true;
+      $("sheetTitle").value="";
+      preview.removeAttribute("srcdoc");
+    }
+    sheet.ontoggle=()=>sheet.open?updateSheet():resetSheet();
+    $("sheetMode").onchange=updateSheet;
+    $("sheetInterval").onchange=updateSheet;
+    $("sheetTitle").oninput=updateSheet;
+    $("printSheet").onclick=()=>preview.contentWindow.print();
+    $("saveSheet").onclick=()=>{
+      if(!currentPlan)return;
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(new Blob([preview.srcdoc],{type:"text/html;charset=utf-8"}));
+      link.download=$("sheetMode").value==="personal"?"personal-ride-sheet.html":"ride-sheet.html";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    };
     function render(){
+      currentPlan=null;sheet.hidden=true;
       summary.textContent="";
       for(const out of checkpoints.querySelectorAll("output"))out.textContent="";
       $("paceAdd").disabled=!km.at(-1);
@@ -265,11 +387,15 @@ const rideEvents=(()=>{
       let clock;
       try{clock=plan(speed);}catch(err){status.textContent=err.message;return;}
       showPlan(clock,start);
-      if(!events.length)return status.textContent="No events loaded. Search a city or add an event below.";
+
       const options={start,speed,radius,buffer,clock};
       const hits=conflicts(route,km,events,options);
-      drawStarts(events,options);
+      if(events.length)drawStarts(events,options);
       status.textContent=events.length+" events checked · "+hits.length+" potential conflicts";
+      if(!events.length)status.textContent="No events loaded. Search a city or add an event below.";
+      currentPlan={clock,start,hits,radius,buffer};
+      sheet.hidden=false;
+      updateSheet();
       for(const hit of hits){
         const li=document.createElement("li"),e=hit.event;
         li.textContent=hit.km.toFixed(1)+" km · "+fmt(hit.eta)+" · "+Math.round(hit.distance)+" m from "+e.name+
@@ -294,7 +420,7 @@ const rideEvents=(()=>{
       const id=generation,city=$("eventCity").value.trim(),key=$("eventKey").value.trim();
       const date=$("eventDeparture").value.slice(0,10);
       if(!city||!key||!date)return source.textContent="Enter a city, departure and Ticketmaster key.";
-      source.textContent="Searching Ticketmaster…";$("eventSearch").disabled=true;
+      source.textContent="Searching Ticketmaster…";updateSheet();$("eventSearch").disabled=true;
       try{
         const data=await search(city,key,date);
         if(id!==generation)return;
@@ -304,7 +430,7 @@ const rideEvents=(()=>{
         render();
       }catch{
         if(id===generation)source.textContent="Ticketmaster unavailable. Check your key and connection, or add events manually.";
-      }finally{if(id===generation)$("eventSearch").disabled=false;}
+      }finally{if(id===generation){$("eventSearch").disabled=false;updateSheet();}}
     };
     $("eventAdd").onclick=()=>{
       const name=$("eventName").value.trim(),lat=$("eventLat").valueAsNumber,lon=$("eventLon").valueAsNumber;
@@ -319,8 +445,8 @@ const rideEvents=(()=>{
       for(const id of ["eventName","eventLat","eventLon","eventStart","eventEnd","eventKey","eventCity"])$(id).value="";
       clearSearch();
     };
-    return points=>{checkpoints.replaceChildren();route=points;km=points?routeCumulativeKm(points):[];clearSearch();};
+    return points=>{sheet.open=false;resetSheet();checkpoints.replaceChildren();route=points;km=points?routeCumulativeKm(points):[];clearSearch();};
   }
-  return {rideClock,conflicts,compareStarts,bestStart,venueEvent,search,bind};
+  return {rideRows,rideClock,conflicts,compareStarts,bestStart,venueEvent,search,bind};
 })();
 if(typeof module!=="undefined")module.exports=rideEvents;

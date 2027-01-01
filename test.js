@@ -1148,3 +1148,18 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   }
   console.log("Split speeds, stops, turnaround conflicts and finish times passed");
 }
+
+{
+  const {rideClock,rideRows}=require("./web/events");
+  const start=Date.parse("2027-04-01T23:45:00Z");
+  const clock=rideClock(40,20,[{km:20,minutes:15,speed:40}]);
+  const hits=[{km:20,eta:start+65*60000,distance:5,event:{name:"Race",estimated:true}}];
+  const rows=rideRows(clock,start,hits,["Water"],10);
+  assert.deepEqual(rows.map(r=>r.label),["Start","Distance check","Water","Race","Leave · Water","Distance check","Finish"]);
+  assert.deepEqual(rows.map(r=>r.ms/60000),[0,30,60,65,75,90,105]);
+  assert.ok(rows[3].warning&&rows[3].note.includes("estimated"));
+  assert.equal(rideRows(clock,start,[],[]).length,4);
+  const noStop=rideClock(20.01,20,[{km:10,minutes:0,speed:30}]);
+  assert.deepEqual(rideRows(noStop,start,[],[],10).map(r=>r.label),["Start","Checkpoint 1","Finish"]);
+  console.log("Ride sheet ordering, stops and distance checks passed");
+}
