@@ -383,3 +383,21 @@ button {
 }
 
 [hidden] { display: none !important; }
+
+.offline-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #edf3ee;
+  color: var(--ink);
+  border-radius: 10px;
+}
+.offline-check strong, .offline-check span { display: block; }
+.offline-check span { font-size: 14px; }
+.offline-check button { min-height: 44px; flex: none; }
+.offline-check[data-state="ready"] { background: #e2f5cb; color: #1f4b2c; }
+.offline-check[data-state="blocked"] { background: var(--warn-bg); color: var(--warn-ink); }
+
+#rideHero, #offRouteBanner { scroll-margin-top: 76px; }

@@ -25,13 +25,16 @@
     const el = $("storageStatusBanner");
     el.className = "status-pill status-" + kind;
     el.textContent = text;
+    el.dataset.savedAt = activeRide?.savedAt || "";
+    window.dispatchEvent(new Event("ride-storage-change"));
   }
 
   function updateConnectionBanner() {
     const online = navigator.onLine;
+    $("plannerLink").hidden = !online;
     $("connStatus").textContent = online
-      ? "Online · offline shell ready once cached · manual elapsed mode"
-      : "Offline / airplane mode · running from local app shell & device storage";
+      ? "Online · manual elapsed mode"
+      : "Offline · manual elapsed mode";
     const warn = $("eventWarningBanner");
     if (!online) {
       warn.textContent = "Event data unavailable offline · route clearance is not verified.";
@@ -81,6 +84,8 @@
   }
 
   function resetMetricOutputs() {
+    $("rideHero").hidden = Boolean(activeRide);
+    $("viewPacing").disabled = true;
     for (const id of ["outDelta", "outFinish", "outRemaining", "outRequired", "outNextCp"]) {
       $(id).textContent = "—";
       $(id).className = "metric-value";
@@ -147,6 +152,7 @@
     activeRide = ride;
     if (!ride) {
       activeClock = null;
+      $("rideHero").hidden = false;
       loggedCheckpointKms.clear();
       $("rideRouteTitle").textContent = "No ride prepared";
       $("emptyRideState").hidden = false;
@@ -243,6 +249,8 @@
     }
 
     $("rmError").hidden = true;
+    $("rideHero").hidden = false;
+    $("viewPacing").disabled = false;
     const deltaEl = $("outDelta");
     deltaEl.textContent = rideMetrics.formatOffset(result.delta, " ahead", " behind");
     deltaEl.className =
@@ -359,6 +367,11 @@
     }
   };
 
+  $("viewPacing").onclick = () => {
+    $("rideHero").focus({preventScroll: true});
+    const target = $("rmOffRoute").checked ? $("offRouteBanner") : $("rideHero");
+    target.scrollIntoView({block: "start"});
+  };
   $("rmClearBtn").onclick = () => clearProgress(true);
 
   $("prepAddSplit").onclick = () => {
@@ -433,7 +446,7 @@
         data.splits.length +
         " checkpoints" +
         (data.goal == null ? "" : " · goal " + data.goal + " min") +
-        ". Tap Save for offline use.";
+        ". Tap Save on device.";
     } catch (err) {
       draftPacingValidated = false;
       $("prepStatus").textContent =
@@ -481,7 +494,7 @@
       showActiveRide(saved);
       setStorageBanner(
         "saved",
-        "Saved offline · " +
+        "Saved on device · " +
           saved.routeName +
           " (" +
           saved.totalKm.toFixed(2) +
@@ -489,7 +502,7 @@
           (draftPacingValidated ? ", pacing JSON verified" : "") +
           ")."
       );
-      $("prepStatus").textContent = "Ride saved on this device for offline Ride Mode.";
+      $("prepStatus").textContent = "Ride saved. Check offline availability before disconnecting.";
     } catch (err) {
       $("prepStatus").textContent = "Could not save offline ride: " + err.message;
     }
@@ -525,7 +538,8 @@
     const loaded = await offlineRideStore.loadPreparedRide();
     if (loaded.status === "saved") {
       showActiveRide(loaded.ride);
-      setStorageBanner("saved", "Saved offline · " + loaded.ride.routeName + " (" + loaded.ride.totalKm.toFixed(2) + " km).");
+      if (!activeClock) return;
+      setStorageBanner("saved", "Saved on device · " + loaded.ride.routeName + " (" + loaded.ride.totalKm.toFixed(2) + " km).");
       // Only restore progress if the user previously opted into crash recovery.
       const recovered = await offlineRideStore.loadRecoveryProgress();
       if (recovered) {

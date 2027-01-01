@@ -11,19 +11,11 @@ import os
 import tempfile
 import threading
 import time
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from http.server import ThreadingHTTPServer
+from ride_server import RideHandler
 from playwright.sync_api import sync_playwright
 
-WEB_DIR = Path("web").resolve()
 PORT = int(os.getenv("SCOUT_PORT", "8080"))
-base_url = f"http://127.0.0.1:{PORT}"
-
-
-class QuietHandler(SimpleHTTPRequestHandler):
-    def log_message(self, format, *args):
-        pass
 
 
 def gpx_for_km(total_km):
@@ -41,11 +33,10 @@ def gpx_for_km(total_km):
 
 
 def main():
-    handler = partial(QuietHandler, directory=str(WEB_DIR))
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", PORT), handler)
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), RideHandler)
     except OSError:
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), RideHandler)
     base_url = f"http://127.0.0.1:{server.server_address[1]}"
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -64,6 +55,7 @@ def main():
                     # 1. Load online and wait for Service Worker to activate and control page.
                     page.goto(f"{base_url}/ride.html", wait_until="networkidle")
                     page.wait_for_function("async () => { const r = await navigator.serviceWorker.ready; return !!r.active; }")
+                    page.wait_for_selector('#offlineCheck[data-state="empty"]')
                     # Trigger a reload so the activated SW controls the document.
                     page.reload(wait_until="networkidle")
                     page.wait_for_function("() => !!navigator.serviceWorker.controller")
@@ -132,7 +124,20 @@ def main():
                     page.set_input_files("#prepPacing", {"name": "good.json", "mimeType": "application/json", "buffer": pacing60})
                     page.wait_for_function("document.querySelector('#prepStatus').textContent.includes('Validated pacing JSON')")
                     page.click("#prepSaveBtn")
-                    page.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('Saved offline')")
+                    page.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('Saved on device')")
+
+                    page.wait_for_selector('#offlineCheck[data-state="ready"]')
+                    # Simulate eviction of one essential file. Repair must work without a reload.
+                    page.evaluate("""async () => {
+                        for (const name of await caches.keys()) {
+                            await (await caches.open(name)).delete("./ride-metrics.js");
+                        }
+                    }""")
+                    page.click("#checkOffline")
+                    page.wait_for_selector('#offlineCheck[data-state="blocked"]')
+                    assert page.inner_text("#checkOffline") == "Repair"
+                    page.click("#checkOffline")
+                    page.wait_for_selector('#offlineCheck[data-state="ready"]')
 
                     # Enter in-memory progress (recovery unchecked by default).
                     assert not page.is_checked("#rmKeepRecovery")
@@ -158,9 +163,13 @@ def main():
                     offline_page.set_default_timeout(10000)
                     offline_page.route("**/*", lambda route: route.abort() if not route.request.url.startswith(base_url) else route.continue_())
                     offline_page.goto(f"{base_url}/ride.html", wait_until="domcontentloaded")
-                    offline_page.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('Saved offline')")
+                    offline_page.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('Saved on device')")
 
+                    offline_page.wait_for_selector('#offlineCheck[data-state="ready"]')
+                    assert not offline_page.is_visible("#plannerLink")
                     # Verify default in-memory progress did NOT persist across cold restart.
+                    assert not offline_page.is_visible("#rideHero")
+                    assert offline_page.is_disabled("#viewPacing")
                     assert offline_page.input_value("#rmKm") == ""
                     assert offline_page.input_value("#rmTime") == ""
                     # Verify offline event warning is visible (never implies route is clear).
@@ -209,7 +218,7 @@ def main():
                     offline_page.uncheck("#rmKeepRecovery")
                     offline_page.wait_for_function("async () => !(await offlineRideStore.loadRecoveryProgress())")
                     offline_page.reload(wait_until="domcontentloaded")
-                    offline_page.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('Saved offline')")
+                    offline_page.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('Saved on device')")
                     assert offline_page.input_value("#rmKm") == ""
                     assert not offline_page.is_checked("#rmKeepRecovery")
 
@@ -237,6 +246,9 @@ def main():
                     p80.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('synth-80')")
                     p80.fill("#rmKm", "40")
                     p80.fill("#rmTime", "1:18")
+                    p80.click("#viewPacing")
+                    assert p80.evaluate("document.activeElement.id === 'rideHero'")
+                    assert p80.evaluate("document.querySelector('#rideHero').getBoundingClientRect().top >= document.querySelector('header').getBoundingClientRect().bottom")
                     assert p80.inner_text("#outDelta") == "0:02:00 ahead"
                     assert p80.inner_text("#outRequired") == "31.2 km/h"
                     assert "31.17 km/h" in p80.inner_text("#outGoalStatus")
@@ -256,8 +268,20 @@ def main():
                     empty_page.set_default_timeout(10000)
                     empty_page.goto(f"{base_url}/ride.html", wait_until="domcontentloaded")
                     empty_page.wait_for_function("document.querySelector('#storageStatusBanner').textContent.includes('No prepared ride')")
+                    empty_page.wait_for_selector('#offlineCheck[data-state="empty"]')
                     assert empty_page.is_visible("#emptyRideState")
                     assert not empty_page.is_visible("#metricsGrid")
+                    # No server is available. A failed repair must never report ready.
+                    empty_page.evaluate("""async () => {
+                        for (const name of await caches.keys()) {
+                            await (await caches.open(name)).delete("./events.js");
+                        }
+                    }""")
+                    empty_page.click("#checkOffline")
+                    empty_page.wait_for_selector('#offlineCheck[data-state="blocked"]')
+                    empty_page.click("#checkOffline")
+                    empty_page.wait_for_selector('#offlineCheck[data-state="blocked"]')
+                    assert empty_page.inner_text("#checkOffline") == "Repair"
                     print("Offline Ride Mode cold-restart smoke checks passed")
                 finally:
                     context.close()
