@@ -265,7 +265,8 @@ async function fetchRwgpsRoutePoints(input,fetchImpl=typeof fetch==="function"?f
 }
 
 function formatTargetSheet(routeName,result){
-  const lines=[`${routeName||"Route"} · ${result.totalKm.toFixed(1)} km · ${result.matches.length} matched segment(s) (corridor ${result.corridorMeters} m)`];
+  const sum=summarizeRouteMatches(result.matches);
+  const lines=[`${routeName||"Route"} · ${result.totalKm.toFixed(1)} km · ${result.matches.length} matched · ${sum.goCount} Go (≥0%) · ${sum.deepFatigueCount} Deep fatigue (corridor ${result.corridorMeters} m)`];
   for(const m of result.matches){
     const resStr=m.reserve==null?"—":`${m.reserve>=0?"+":""}${m.reserve.toFixed(1)}% -> ${m.fatigueAdjustedReserve>=0?"+":""}${m.fatigueAdjustedReserve.toFixed(1)}% (~${m.estimatedPriorKj} kJ)`;
     const deltas=[];
@@ -288,7 +289,7 @@ function formatTargetCsv(routeName,result){
     "route","km_into_route","fatigue_bucket","segment_name","segment_id",
     "distance_km","duration_sec","target","bearing_deg","surface",
     "wind_delta_w","surface_delta_w","fresh_reserve_pct","fatigued_reserve_pct",
-    "estimated_prior_kj","fatigue_adjusted_w","badges"
+    "estimated_prior_kj","fatigue_adjusted_w","go_gte_0","badges"
   ];
   const lines=[header.join(",")];
   for(const m of (result&&Array.isArray(result.matches)?result.matches:[])){
@@ -311,6 +312,7 @@ function formatTargetCsv(routeName,result){
       m.fatigueAdjustedReserve!=null?m.fatigueAdjustedReserve.toFixed(1):"",
       m.estimatedPriorKj??"",
       m.fatigueAdjustedWatts??"",
+      (m.fatigueAdjustedReserve??m.reserve??null)!=null?(m.fatigueAdjustedReserve??m.reserve)>=0?"Go (≥0%)":"No":"",
       Array.isArray(m.badges)?m.badges.join("; "):""
     ];
     lines.push(row.map(csvCell).join(","));

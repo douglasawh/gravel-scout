@@ -174,7 +174,7 @@ def inventory(path):
     return counts
 
 
-def summarize(source, since=None, until=None, coverage=False):
+def curve_export(source, since=None, until=None, coverage=False):
     best = {}
     interrupted = {}
     seen = used = errors = 0
@@ -197,11 +197,10 @@ def summarize(source, since=None, until=None, coverage=False):
             used += 1
         for seconds, info in flagged.items():
             w, is_int = info["watts"], info["interrupted"]
-            if seconds not in best or w > best[seconds]:
+            # Prefer continuous efforts across files, just as within one file.
+            if seconds not in best or (not is_int, w) > (not interrupted[seconds], best[seconds]):
                 best[seconds] = w
                 interrupted[seconds] = is_int
-            elif w == best[seconds] and not is_int:
-                interrupted[seconds] = False
     print(f"{used} of {seen} FIT files contributed power. {errors} decode errors.", file=sys.stderr)
     if days:
         dates = [datetime.fromtimestamp(day * 86400, timezone.utc).date() for day in sorted(days)]
@@ -209,7 +208,12 @@ def summarize(source, since=None, until=None, coverage=False):
         print(f"Power samples on {len(days)} UTC days from {dates[0]} to {dates[-1]}.",
               file=sys.stderr)
         print("Months with samples: " + ", ".join(months), file=sys.stderr)
-    return best
+    return {"wattsBySecond": best,
+            "interruptedSeconds": sorted(t for t in best if interrupted[t])}
+
+
+def summarize(source, since=None, until=None, coverage=False):
+    return curve_export(source, since, until, coverage)["wattsBySecond"]
 
 
 def main():
@@ -226,15 +230,15 @@ def main():
         if args.inventory:
             print(json.dumps(inventory(args.source), indent=2))
             return
-        best = summarize(args.source, midnight(args.since) if args.since else None,
+        curve = curve_export(args.source, midnight(args.since) if args.since else None,
                          midnight(args.through)+86400 if args.through else None, coverage=args.coverage)
     except ImportError:
         sys.exit("Install fitdecode in your virtual environment first.")
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
         sys.exit(f"Cannot read export: {exc}")
-    if not best:
+    if not curve["wattsBySecond"]:
         sys.exit("No cycling power samples found. Check the input and date range.")
-    print(json.dumps({"wattsBySecond": best}, indent=2))
+    print(json.dumps(curve, indent=2))
 
 
 if __name__ == "__main__":

@@ -278,7 +278,21 @@ const warakinTirePresets=[
   {key:"road",label:"Road · GP5000 30 mm (~70 psi)",model:"Continental GP5000",width:30,tubeless:true,front:70,rear:70,crr:0.005},
   {key:"tt",label:"State TT · 28F/30R (tentative)",model:"State TT placeholder (28F/30R)",width:28,tubeless:true,front:null,rear:null,crr:0.004}
 ];
-if (typeof module!=="undefined") module.exports={targetView,mergeSegment,starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate,effortTypes,trainingValue,approachModes,checkedApproach,warakinTirePresets};
+// Configurable equipment presets (bike + aero + rolling resistance only; keeps rider mass 85.0 kg & durability curve intact).
+const equipmentPresets=[
+  {key:"gravel",label:"Gravel preset (10.5 kg · CdA 0.36 · Crr 0.009)",kg:10.5,cda:0.36,hoods:0.39,drops:0.35,crr:0.009,roadCrr:0.0055,tireKey:"gravel"},
+  {key:"road",label:"Road preset (8.5 kg · CdA 0.32 · Crr 0.005)",kg:8.5,cda:0.32,hoods:0.35,drops:0.31,crr:0.0055,roadCrr:0.005,tireKey:"road"},
+  {key:"tt",label:"TT / Aero preset (9.0 kg · CdA 0.25 · Crr 0.004)",kg:9.0,cda:0.25,hoods:0.29,drops:0.25,crr:0.0045,roadCrr:0.004,tireKey:"tt"}
+];
+function applyEquipmentPreset(bike,key){
+  const preset=equipmentPresets.find(x=>x.key===key);
+  if(!preset)return bike;
+  const tire=warakinTirePresets.find(x=>x.key===preset.tireKey);
+  const next={...(bike||{}),kg:preset.kg,cda:preset.cda,hoods:preset.hoods,drops:preset.drops,crr:preset.crr,roadCrr:preset.roadCrr};
+  if(tire)next.tires={model:tire.model,width:tire.width,tubeless:tire.tubeless,front:tire.front,rear:tire.rear};
+  return next;
+}
+if (typeof module!=="undefined") module.exports={targetView,mergeSegment,starterRider,capacity,offset,estimate,validate,defaults,durations,pullPlan,pairDefaults,powerSource,cpPower,frcEstimate,effortTypes,trainingValue,approachModes,checkedApproach,warakinTirePresets,equipmentPresets,applyEquipmentPreset};
 
 if(typeof module!=="undefined")module.exports.airDensityKgM3=airDensityKgM3;
 

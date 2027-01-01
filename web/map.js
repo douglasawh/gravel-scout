@@ -173,11 +173,9 @@
       if(directions.includes(1))action("Draft in mapped direction",()=>draft(s.path));
       if(directions.includes(-1))action("Draft reversed",()=>draft([...s.path].reverse()));
       if(!directions.length)message("Review conditional or unclear direction tags before drafting.");
-      const middle=s.path[Math.floor((s.path.length-1)/2)];
-      const point=middle===s.path[0]?[(s.path[0][0]+s.path.at(-1)[0])/2,(s.path[0][1]+s.path.at(-1)[1])/2]:middle;
       const command=document.createElement("code");
-      command.textContent="python3 discover.py --authorize --lat "+point[0].toFixed(5)+" --lon "+point[1].toFixed(5)+" --km 3";
-      message("Local Strava search near this road with STRAVA_CLIENT_ID set:");
+      command.textContent="python3 discover.py --authorize --starred > starred.json";
+      message("Import a GPX file or your starred segments with STRAVA_CLIENT_ID set. Use --segment ID instead of --starred for one known segment.");
       box.append(command);
       return;
     }

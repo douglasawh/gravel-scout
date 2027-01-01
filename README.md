@@ -75,11 +75,11 @@ Use an authorized, current access token from your own [Strava developer applicat
 
 ```bash
 read -rs -p 'Strava access token: ' STRAVA_ACCESS_TOKEN
-STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --km 40 > candidates.json
+STRAVA_ACCESS_TOKEN="$STRAVA_ACCESS_TOKEN" python3 discover.py --starred > candidates.json
 unset STRAVA_ACCESS_TOKEN
 ```
 
-The standard-library CLI makes one [Explore request](https://developers.strava.com/docs/reference/#api-Segments-exploreSegments) for a box extending roughly 40 km each way. Override the center with `--lat` and `--lon`. The API returns at most ten matches and may favor popular paved roads. It does not provide a complete gravel inventory. No scraping, leaderboard sync or token refresh is included.
+This imports one page of starred segments. Use `--segment ID` for a known segment or import a GPX file directly. Since September 1, 2026, [Strava restricts Explore Segments](https://developers.strava.com/docs/changelog/) to approved Extended Access developers. Coordinate searches with `--km` require that approval.
 
 Choose **Import JSON / GPX**. Imported candidates start as Unknown. Follow each segment link, then edit to verify the surface and KOM. Existing IDs are preserved when reimporting. An alternative is to supply your own JSON array following this fictional example.
 
@@ -124,7 +124,7 @@ python3 -m venv .venv
 .venv/bin/python power.py --coverage /path/to/cycling-files > curve.json
 ```
 
-The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. The two-minute peak uses a continuous 120-second window.
+The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. For each duration, the highest continuous average across all files wins. If no continuous effort qualifies, the export uses an elapsed-time average with missing seconds counted as zero. The JSON lists these durations in `interruptedSeconds` so the import preview and saved profile label them **Interrupted**. Re-export older files to recover missing labels.
 
 Import the resulting JSON and open **Compare power with saved profile** to check each incoming wattage, difference and previous source before saving. A change against an interrupted or estimated point is not evidence of a fitness change. Cancel to keep the original curve. Only peak watts by duration leave the script. It counts zero watts, breaks windows on gaps or missing power and never joins rides. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
 
@@ -289,7 +289,7 @@ This is an approximate regional GPS matcher. It checks a 20 m endpoint neighborh
 
 In **Explore roads & segment traces**, select **Gravel search** and zoom until the view is no more than 20 km in either dimension. Load visible roads to request only explicit gravel, fine gravel, pebblestone and compacted tags. **Browse gravel roads** lists individual OSM ways. Filter by name or minimum length and sort by length, distance from North Loop to the mapped start, or straightness (endpoint separation divided by mapped length). Straightness says nothing about crossings or access.
 
-Inspect a road to highlight it, see its OSM page and get a suggested local Strava Explore command for the surrounding area. The command prints JSON. Redirect it to a private file to import it. Strava matches are independent of the selected OSM way. Confirm overlap and direction. A draft can be created without Strava. Enter the grade and use a blank KOM until verified.
+Inspect a road to highlight it, see its OSM page and get a command for importing starred segments. The command prints JSON. Redirect it to a private file to import it. Strava matches are independent of the selected OSM way. Confirm overlap and direction. A draft can be created without Strava. Enter the grade and use a blank KOM until verified.
 
 The wider search intentionally lacks neighboring paved and restricted roads. Matching and route planning therefore require switching back to the full smaller-area request or loading complete local geometry. A local extract should include all nearby roads and their node IDs, not just gravel ways.
 

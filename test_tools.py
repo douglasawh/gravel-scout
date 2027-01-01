@@ -228,6 +228,18 @@ class Tools(unittest.TestCase):
         self.assertEqual(flagged[1], {"watts": 300, "interrupted": False})
         self.assertEqual(flagged[5], {"watts": 240, "interrupted": True})
 
+    def test_curve_export_preserves_gaps_across_files(self):
+        from unittest.mock import patch
+        from power import curve_export
+        paused = [(0, 300), (1, 300), (3, 300), (4, 300)]
+        steady = list(enumerate([190] * 5))
+        with patch("power.decode", side_effect=lambda raw, *_: raw):
+            for rides in ([paused], [steady, paused], [paused, steady]):
+                with patch("power.inputs", return_value=rides):
+                    curve = curve_export(None)
+                self.assertEqual(curve["wattsBySecond"][5], 240 if len(rides) == 1 else 190)
+                self.assertEqual(curve["interruptedSeconds"], [5] if len(rides) == 1 else [])
+
     def test_endurance_windows(self):
         result = peaks((t, 175) for t in range(28800))
         for hours in (2, 3, 4, 5, 6, 8):

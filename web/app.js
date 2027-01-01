@@ -44,8 +44,8 @@ function refreshBase(){
   $("baseName").textContent=origin.name;
   $("weatherPoint").options[0].text=origin.name;
   $("baseInfo").textContent=origin.name+" · "+origin.lat.toFixed(5)+", "+origin.lon.toFixed(5)+
-    " · Local Strava search with client ID configured";
-  $("baseCommand").textContent="python3 discover.py --authorize --lat "+origin.lat.toFixed(5)+" --lon "+origin.lon.toFixed(5)+" --km 10";
+    " · Import starred segments with client ID configured, or import a GPX file";
+  $("baseCommand").textContent="python3 discover.py --authorize --starred > starred.json";
   $("goLat").value=origin.lat;$("goLon").value=origin.lon;
 }
 function changeBase(index){
@@ -443,6 +443,7 @@ function editRider(draft){
     field("roadCrr","Road rolling coefficient",b.roadCrr??.005,.001,.1)+
     field("hoods","Hoods CdA · m²",b.hoods??.38,.1,1.5)+field("drops","Drops CdA · m²",b.drops??.33,.1,1.5)+
     field("height","Height · cm (optional)",draft.height,80,250,true)+
+    '<div style="grid-column:1/-1"><small>Equipment presets (keeps rider mass &amp; durability curve):</small><br>'+equipmentPresets.map(x=>'<button type="button" data-equip-preset="'+x.key+'">'+escapeText(x.label)+'</button> ').join("")+'</div>'+
     '<div style="grid-column:1/-1">'+warakinTirePresets.map(x=>'<button type="button" data-tire-preset="'+x.key+'">'+escapeText(x.label)+'</button> ').join("")+'</div>'+
     field("tire","Tire model (optional)",tires.model,null,null,true)+
     field("width","Tire width · mm",tires.width,15,150)+
@@ -486,6 +487,28 @@ function editRider(draft){
       p.custom=p.custom||p.sources.some(v=>!["Example","Unverified"].includes(v));
       p.watts=curve;
     });
+  for(const btn of form.querySelectorAll("[data-equip-preset]")){
+    btn.onclick=()=>{
+      const preset=equipmentPresets.find(x=>x.key===btn.dataset.equipPreset);
+      if(!preset)return;
+      const f=form.elements;
+      f.kg.value=preset.kg;
+      f.cda.value=preset.cda;
+      f.hoods.value=preset.hoods;
+      f.drops.value=preset.drops;
+      f.crr.value=preset.crr;
+      f.roadCrr.value=preset.roadCrr;
+      const tire=warakinTirePresets.find(x=>x.key===preset.tireKey);
+      if(tire){
+        f.tire.value=tire.model;
+        f.width.value=tire.width;
+        f.tubeless.checked=tire.tubeless;
+        f.front.value=tire.front??"";
+        f.rear.value=tire.rear??"";
+      }
+      f.kg.focus();
+    };
+  }
   for(const btn of form.querySelectorAll("[data-tire-preset]")){
     btn.onclick=()=>{
       const preset=warakinTirePresets.find(x=>x.key===btn.dataset.tirePreset);
@@ -544,6 +567,7 @@ $("file").onchange=async e=>{
         .map(([key])=>Number(key));
       const times=[...new Set([...previous,...extra])].sort((a,b)=>a-b);
       if(!extra.length||times.length>100)throw Error("Check power durations and values.");
+      const incoming=importedPowerSources(items,extra);
       const indices=times.map(t=>previous.indexOf(t));
       editRider({...p,seconds:times,watts:indices.map(i=>p.watts[i]),
         sources:indices.map(i=>p.sources?.[i]||(p.custom?"Unverified":"Example"))});
@@ -551,7 +575,7 @@ $("file").onchange=async e=>{
       const title=document.createElement("summary");
       title.textContent="Compare power with saved profile";
       const header=table.insertRow();
-      for(const label of ["Duration","Saved W","Prior source","Incoming W","Change W"]){
+      for(const label of ["Duration","Saved W","Prior source","Incoming W","Incoming source","Change W"]){
         const th=document.createElement("th");th.textContent=label;header.append(th);
       }
       const scroll=document.createElement("div");
@@ -563,13 +587,13 @@ $("file").onchange=async e=>{
         const row=table.insertRow(),hasIncoming=extra.includes(t);
         const change=hasIncoming&&prior!=null?Math.round((w-prior)*10)/10:null;
         for(const value of [clock(t),prior??"—",prior==null?"—":(p.sources?.[indices[i]]||(p.custom?"Unverified":"Example")),
-            hasIncoming?w:"Kept",change==null?"—":(change>0?"+":"")+change])
+            hasIncoming?w:"Kept",incoming.get(t)??"—",change==null?"—":(change>0?"+":"")+change])
           row.insertCell().textContent=value;
         if(hasIncoming){
           form.elements["w"+i].value=w;
           form.elements["w"+i].dataset.imported=String(w);
-          if(items.estimated===true)form.elements["w"+i].dataset.source="Estimated";
-          form.elements["source"+i].options[0].text=(items.estimated?"Estimated":"Imported")+" · auto";
+          form.elements["w"+i].dataset.source=incoming.get(t);
+          form.elements["source"+i].options[0].text=incoming.get(t)+" · auto";
           count++;
         }
       });
@@ -645,7 +669,7 @@ draw();
       status.textContent=lastRouteName+" · "+res.totalKm.toFixed(1)+" km · "+shown.length+(shown.length!==res.matches.length?"/"+res.matches.length:"")+" segment"+(shown.length===1?"":"s")+" within "+res.corridorMeters+" m"+rhoNote+".";
       const sum=summarizeRouteMatches(shown);
       const sumBar=$("rwgpsSummaryBar");
-      if(sumBar)sumBar.textContent=sum.count?sum.count+" matched · "+sum.goCount+" Go · "+sum.deepFatigueCount+" Deep fatigue"+(sum.topReserve?" · Best: "+sum.topReserve.name+" ("+sum.topReserve.kmIntoRoute.toFixed(1)+" km, "+(sum.topReserve.reserve>=0?"+":"")+sum.topReserve.reserve.toFixed(1)+"%)":""):"";
+      if(sumBar)sumBar.textContent=sum.count?sum.count+" matched · "+sum.goCount+" Go (≥0%) · "+sum.deepFatigueCount+" Deep fatigue"+(sum.topReserve?" · Best: "+sum.topReserve.name+" ("+sum.topReserve.kmIntoRoute.toFixed(1)+" km, "+(sum.topReserve.reserve>=0?"+":"")+sum.topReserve.reserve.toFixed(1)+"%)":""):"";
       table.hidden=shown.length===0;
       for(const m of shown){
         const tr=document.createElement("tr");

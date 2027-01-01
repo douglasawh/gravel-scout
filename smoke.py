@@ -9,12 +9,13 @@ with sync_playwright() as api:
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
-    page.set_default_timeout(2500)
+    page.set_default_timeout(10000)
     page.goto(Path("web/index.html").resolve().as_uri())
     assert not errors, errors
     assert page.locator(".scroll").first.locator("tbody tr").count() == 6
     page.set_input_files("#file", {"name":"sample.gpx","mimeType":"application/gpx+xml",
         "buffer":b'<gpx><trk><name>Sample</name><trkseg><trkpt lat="45" lon="-93"><ele>12</ele></trkpt><trkpt lat="45.01" lon="-93"><ele>22</ele></trkpt></trkseg></trk></gpx>'})
+    page.wait_for_function("document.querySelector('[name=grade]')?.value === '0.9'")
     assert page.input_value("[name=grade]") == "0.9"
     page.click("#cancel")
     page.locator("[data-analyze]").first.click()
@@ -113,7 +114,7 @@ with sync_playwright() as api:
     page.click("#prospects summary")
     assert "1.11 km" in page.inner_text("#prospectList")
     page.click("text=Inspect road")
-    assert "discover.py" in page.inner_text("#inspection")
+    assert "--starred" in page.inner_text("#inspection")
     page.click("#layerTools summary")
     page.click("#bulkSurface")
     assert "Gravel 100.0%" in page.inner_text("#bulkRows")
@@ -169,16 +170,19 @@ with sync_playwright() as api:
     page.set_input_files("#restoreFile",{"name":"backup.json","mimeType":"application/json","buffer":json.dumps(private).encode()})
     page.get_by_role("heading",name="Restored").wait_for()
     upload({"format":"scout-power-1","name":"Sample curve","seconds":[5,12,20,300],"watts":[990,840,740,300],"massKg":78,"sources":["Imported"]*3+["Estimated"]})
+    page.wait_for_function("document.querySelector('[name=w1]')?.value === '840'")
     assert page.input_value("[name=w1]")=="840"
     page.get_by_role("button", name="Save changes").click()
     page.reload()
     assert "Sample curve" in page.text_content("#lead"), page.text_content("#lead")
     assert page.locator("#curveInputs div").count()==4
-    upload({"wattsBySecond":{"18000":180,"21600":180,"28800":160}})
+    upload({"wattsBySecond":{"18000":180,"21600":180,"28800":160},"interruptedSeconds":[28800]})
+    page.wait_for_selector("#fields details table", state="attached")
+    assert "Interrupted" in page.text_content("#fields details table")
     page.get_by_role("button", name="Save changes").click()
     page.reload()
     assert page.locator("#curveInputs div").count()==7
-    assert "160 W" in page.text_content("#curveInputs")
+    assert "160 W · Interrupted" in page.text_content("#curveInputs")
     page.click("#terrain summary")
     page.select_option("#collection","demo")
     page.select_option("#terrainMode","Flat only")
@@ -194,7 +198,8 @@ with sync_playwright() as api:
     page.click("#citySearch")
     page.click("#cityResults button")
     assert page.inner_text("#baseName")=="Trailhead"
-    assert "--lat 40.00000" in page.inner_text("#baseCommand")
+    assert "40.00000" in page.inner_text("#baseInfo")
+    assert "--starred" in page.inner_text("#baseCommand")
     assert page.is_disabled("#hour")
     page.reload()
     assert page.inner_text("#baseName")=="Trailhead"

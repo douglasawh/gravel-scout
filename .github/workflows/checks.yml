@@ -11,6 +11,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node test.js
+      - run: node test_assess.js
       - run: python3 -m pip install playwright fitdecode osmium
       - run: python3 -m unittest -v
       - run: python3 -m playwright install --with-deps chromium

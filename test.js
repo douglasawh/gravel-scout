@@ -723,6 +723,13 @@ assert.equal(resolveSurfaceCrr("hardpack_gravel",0.005),0.0055);
 assert.equal(resolveSurfaceCrr("loose_gravel",0.005),0.008);
 assert.equal(resolveSurfaceCrr("rough_mud",0.005),0.011);
 
+const importedLabels=tp.importedPowerSources({interruptedSeconds:[28800]},[5,28800]);
+assert.equal(importedLabels.get(5),"Imported");
+assert.equal(importedLabels.get(28800),"Interrupted");
+assert.equal(tp.importedPowerSources({},[60]).get(60),"Imported");
+assert.equal(tp.importedPowerSources({estimated:true},[60]).get(60),"Estimated");
+assert.throws(()=>tp.importedPowerSources({interruptedSeconds:[30]},[60]),/Interrupted durations/);
+assert.throws(()=>tp.importedPowerSources({interruptedSeconds:"60"},[60]),/Interrupted durations/);
 const csvRows=tp.parseCsvRows('\uFEFF"Timestamp","Type","Value"\r\n"2026-10-01","Weight Kilograms","85.5"\r\n"2026-12-01","Weight, ""note""","84.0"\n');
 assert.equal(csvRows.length,3);
 assert.equal(csvRows[2][1],'Weight, "note"');
@@ -981,3 +988,38 @@ console.log("Route summary bar, reset prefs, and running CSV export checks passe
   assert.throws(()=>assess.checkedLLMSettings({baseUrl:"https://example.org/v1?key=test"}));
   console.log("Combined trail, transport, Top 10 and endpoint privacy checks passed");
 }
+
+// --- v8: Equipment presets, verified defaults intact, Go (≥0%) label clarity ---
+const {equipmentPresets,applyEquipmentPreset}=require("./web/model");
+assert.equal(equipmentPresets.length,3);
+assert.deepEqual(equipmentPresets.map(x=>x.key),["gravel","road","tt"]);
+const baseBike={name:"My Bike",kg:11.0,cda:0.38,crr:0.01,roadCrr:0.006,hoods:0.40,drops:0.36};
+const gravelBike=applyEquipmentPreset(baseBike,"gravel");
+assert.equal(gravelBike.kg,10.5);
+assert.equal(gravelBike.cda,0.36);
+assert.equal(gravelBike.crr,0.009);
+assert.equal(gravelBike.tires.width,35);
+const roadBike=applyEquipmentPreset(baseBike,"road");
+assert.equal(roadBike.kg,8.5);
+assert.equal(roadBike.cda,0.32);
+assert.equal(roadBike.roadCrr,0.005);
+assert.equal(roadBike.tires.width,30);
+const ttBike=applyEquipmentPreset(baseBike,"tt");
+assert.equal(ttBike.kg,9.0);
+assert.equal(ttBike.cda,0.25);
+assert.equal(ttBike.roadCrr,0.004);
+assert.equal(ttBike.tires.width,28);
+assert.equal(applyEquipmentPreset(baseBike,"unknown"),baseBike);
+assert.equal(starterRider().mass,85.0);
+assert.equal(defaultDurabilityProfile.kjPerKm,23);
+
+const v8Sheet=rm.formatTargetSheet("Loop",{totalKm:20,corridorMeters:250,matches:[
+  {name:"Fast Flat",km:2.0,kmIntoRoute:5.0,fatigue:"Fresh",targetLabel:"KOM",reserve:5.0,fatigueAdjustedReserve:3.2,fatigueAdjustedWatts:290,estimatedPriorKj:115,windDeltaW:0,surfaceDeltaW:0,badges:[]}
+]});
+assert.ok(v8Sheet.includes("1 Go (≥0%)"));
+const v8Csv=rm.formatTargetCsv("Loop",{totalKm:20,corridorMeters:250,matches:[
+  {name:"Fast Flat",km:2.0,kmIntoRoute:5.0,fatigue:"Fresh",targetLabel:"KOM",reserve:5.0,fatigueAdjustedReserve:3.2,fatigueAdjustedWatts:290,estimatedPriorKj:115,windDeltaW:0,surfaceDeltaW:0,badges:[]}
+]});
+assert.ok(v8Csv.includes(",go_gte_0,badges"));
+assert.ok(v8Csv.includes("Go (≥0%)"));
+console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity checks passed");
