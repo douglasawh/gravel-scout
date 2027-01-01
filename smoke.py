@@ -23,6 +23,18 @@ with sync_playwright() as api:
     ep.route("https://app.ticketmaster.com/**", mock_events)
     ep.goto(Path("web/index.html").resolve().as_uri())
     ep.evaluate("document.querySelector('#routeMatchPanel').open=true")
+    ep.click("#tpEventsPanel > summary")
+    ep.set_input_files("#tpEventsFile", {"name": "tp-events.json", "mimeType": "application/json",
+        "buffer": json.dumps({"events":[{"title":"Test Loop","date":"2099-02-01","all_day":True}]}).encode()})
+    ep.click("#tpEventsList button")
+    ep.fill("#tpFinderCandidates", "https://ridewithgps.com/routes/42 Test Loop")
+    ep.click("#tpFinderRank")
+    assert "/routes/42" in ep.inner_text("#tpFinderConfirm")
+    ep.click("#tpEventsClear")
+    assert not ep.input_value("#tpFinderCandidates")
+    assert not ep.get_attribute("#tpFinderLink", "href")
+    assert not ep.text_content("#tpEventsPanel").count("Test Loop")
+    ep.click("#tpEventsPanel > summary")
     ep.set_input_files("#rwgpsGpxFile", {"name": "loop.gpx", "mimeType": "application/gpx+xml",
         "buffer": b'<gpx><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.18"/><trkpt lat="0" lon="0"/></gpx>'})
     ep.click("#eventPanel > summary")
@@ -407,6 +419,8 @@ with sync_playwright() as api:
     page.select_option("#base","0")
     sample=dict(name="Test route",km=5,lat=47.75,lon=-90.33,grade=0,surface="Gravel",texture="Smooth",kom=600)
     upload([sample,dict(sample,name="Western route",lat=46,lon=-95.8)])
+    # Wait for asynchronous file parsing and showReal() before switching corridors.
+    page.wait_for_function("document.querySelector('#file').files.length === 0")
     page.select_option("#corridor","shore")
     assert page.is_disabled("#radius")
     assert "Test route" in page.inner_text("#rankRows")

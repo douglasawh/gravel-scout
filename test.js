@@ -1269,3 +1269,74 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
 
   console.log("Ride Mode 60 km / 80 km acceptance, edge cases, SW allowlist, and pure math checks passed");
 }
+
+{
+  const tp=require("./web/tp-events");
+  const foldedIcs=[
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "BEGIN:VEVENT",
+    "UID:all-day-1",
+    "SUMMARY:Almanzo 100\, Spring",
+    "  Edition",
+    "LOCATION:Spring Valley\; MN",
+    "DESCRIPTION:Official route at https://ridewithgps.com/routes/55443322",
+    " ?privacy=xyz\nSecond line\\end",
+    "DTSTART;VALUE=DATE:20270515",
+    "DTEND;VALUE=DATE:20270516",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:timed-1",
+    "SUMMARY:Tuesday Worlds",
+    "DTSTART:20270518T223000Z",
+    "DTEND:20270519T000000Z",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:cancel-1",
+    "STATUS:CANCELLED",
+    "SUMMARY:Cancelled Ride",
+    "DTSTART;VALUE=DATE:20270520",
+    "DTEND;VALUE=DATE:20270521",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+
+  const parsed=tp.parseTpIcsEvents(foldedIcs);
+  assert.equal(parsed.length,2,"Expected all-day and timed events, skipping cancelled");
+  assert.equal(parsed[0].allDay,true);
+  assert.equal(parsed[0].date,"2027-05-15");
+  assert.equal(parsed[0].title,"Almanzo 100, Spring Edition");
+  assert.equal(parsed[0].location,"Spring Valley; MN");
+  assert.deepEqual(parsed[0].rwgpsUrls,["https://ridewithgps.com/routes/55443322"]);
+  assert.equal(parsed[1].allDay,false);
+  assert.equal(parsed[1].date,"2027-05-18");
+
+  const jsonWrapped=JSON.stringify({
+    format:"tp-events-1",
+    events:[{
+      title:"State TT Championship",
+      date:"2027-06-15",
+      all_day:true,
+      location:"Stillwater, MN",
+      description:"Course: https://www.ridewithgps.com/routes/99887766 and http://ridewithgps.com/routes/99887766",
+      rwgps_urls:[]
+    }]
+  });
+  const fromJson=tp.parseTpEventsFile(jsonWrapped,"tp-events.json");
+  assert.equal(fromJson.length,1);
+  assert.equal(fromJson[0].allDay,true);
+  assert.deepEqual(fromJson[0].rwgpsUrls,["https://ridewithgps.com/routes/99887766"]);
+  assert.equal(tp.parseTpEventsJson([{title:"Bare Array",date:"2027-07-01"}]).length,1);
+
+  assert.equal(tp.buildEventSearchQuery(fromJson[0]),'"State TT Championship" 2027 ridewithgps OR gpx');
+
+  assert.deepEqual(tp.rankRouteCandidates(fromJson[0],[
+    "https://ridewithgps.com/routes/1 Loop",
+    "https://ridewithgps.com/routes/2 State TT Championship",
+    "https://ridewithgps.com/routes/2 State",
+    "https://example.invalid/routes/3 State TT Championship"
+  ]),["https://ridewithgps.com/routes/2","https://ridewithgps.com/routes/1"]);
+  assert.deepEqual(tp.parseTpEventsJson([{date:"2027-02-29"},{date:"2027-04-20",status:"cancelled"}]),[]);
+  assert.ok(!/fetch\s*\(|chat\/completions/.test(fs.readFileSync("./web/tp-events.js","utf8")));
+  console.log("TrainingPeaks event importer and local route ranking passed");
+}

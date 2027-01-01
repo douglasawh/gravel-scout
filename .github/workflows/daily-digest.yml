@@ -1,0 +1,71 @@
+name: Daily Digest
+
+on:
+  workflow_dispatch:
+    inputs:
+      star:
+        description: "Star picked segments on Strava (requires STRAVA_ACCESS_TOKEN with profile:write)"
+        required: false
+        type: boolean
+        default: false
+      send_email:
+        description: "Send digest email via configured SCOUT_SMTP_* secrets"
+        required: false
+        type: boolean
+        default: false
+  # Uncomment only after configuring private inputs:
+  # schedule:
+  #   # 12:00 UTC = 6:00 AM CST / 7:00 AM CDT
+  #   - cron: "0 12 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run daily digest (dry-run by default)
+        env:
+          SCOUT_SEGMENTS_JSON: ${{ secrets.SCOUT_SEGMENTS_JSON }}
+          SCOUT_EVENTS_JSON: ${{ secrets.SCOUT_EVENTS_JSON }}
+          STRAVA_ACCESS_TOKEN: ${{ secrets.STRAVA_ACCESS_TOKEN }}
+          SCOUT_SMTP_HOST: ${{ secrets.SCOUT_SMTP_HOST }}
+          SCOUT_SMTP_PORT: ${{ secrets.SCOUT_SMTP_PORT }}
+          SCOUT_SMTP_USER: ${{ secrets.SCOUT_SMTP_USER }}
+          SCOUT_SMTP_PASS: ${{ secrets.SCOUT_SMTP_PASS }}
+          SCOUT_EMAIL_FROM: ${{ secrets.SCOUT_EMAIL_FROM }}
+          SCOUT_EMAIL_TO: ${{ secrets.SCOUT_EMAIL_TO }}
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP"
+          if [ -z "$SCOUT_SEGMENTS_JSON" ]; then
+            echo "No private input configured. Checking a synthetic dry run."
+            printf '%s' '[{"id":"1","name":"Test loop","grade":0}]' > segments.json
+            python3 "$GITHUB_WORKSPACE/daily_digest.py" --segments segments.json --out-txt digest.txt
+            grep -q 'Dry run only' digest.txt
+            exit 0
+          fi
+          printf '%s' "$SCOUT_SEGMENTS_JSON" > segments.json
+          ARGS=(--segments segments.json --out-txt digest.txt --out-html digest.html)
+          if [ -n "$SCOUT_EVENTS_JSON" ]; then
+            printf '%s' "$SCOUT_EVENTS_JSON" > tp-events.json
+            ARGS+=(--events tp-events.json)
+          fi
+          if [ "${{ inputs.star }}" = "true" ]; then
+            ARGS+=(--star)
+          fi
+          if [ "${{ inputs.send_email }}" = "true" ]; then
+            ARGS+=(--send-email)
+          fi
+          if ! python3 "$GITHUB_WORKSPACE/daily_digest.py" "${ARGS[@]}" 2>digest-errors.txt; then
+            echo "Digest failed. Verify private inputs and credentials locally."
+            exit 1
+          fi

@@ -90,7 +90,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lat", type=float, default=44.986)
     parser.add_argument("--lon", type=float, default=-93.276)
-    parser.add_argument("--km", type=float, default=40, help="half-width of search box")
+    parser.add_argument("--km", type=float, default=40, help="half-width of search box in km (requires Strava Extended Access since Sept 1, 2026)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--segment", help="numeric ID or URL for one segment")
     group.add_argument("--starred", action="store_true", help="one page of starred segments")
