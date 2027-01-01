@@ -1,0 +1,22 @@
+<settings>
+  <setting propertyKey="@Properties.courseM" title="@Strings.Course">
+    <settingConfig type="numeric" min="1" max="10000000" required="true"/>
+  </setting>
+  <setting propertyKey="@Properties.goalMin" title="@Strings.Goal">
+    <settingConfig type="numeric" min="1" max="10080" required="true"/>
+  </setting>
+  <setting propertyKey="@Properties.stopMin" title="@Strings.Stops">
+    <settingConfig type="numeric" min="0" max="10079"/>
+  </setting>
+  <setting propertyKey="@Properties.creditPauses" title="@Strings.Credit">
+    <settingConfig type="boolean"/>
+  </setting>
+  <setting propertyKey="@Properties.metric" title="@Strings.Metric">
+    <settingConfig type="list">
+      <listEntry value="0">@Strings.Speed</listEntry>
+      <listEntry value="1">@Strings.Delta</listEntry>
+      <listEntry value="2">@Strings.Plan</listEntry>
+      <listEntry value="3">@Strings.Average</listEntry>
+    </settingConfig>
+  </setting>
+</settings>

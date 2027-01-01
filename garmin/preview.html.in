@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Gravel Scout · Edge 1050 field preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#153c33;background:#f5f5ec;font:16px/1.45 system-ui,sans-serif}
+header{background:#103c34;color:white;padding:17px 5%;display:flex;align-items:center;gap:12px;font-weight:750}
+header small{margin-left:auto;color:#ccf788;letter-spacing:.1em;font-size:11px}
+main{max-width:960px;padding:36px 22px 46px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:7%;align-items:center}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.04em;line-height:1.06;margin:0 0 12px}
+p{margin:0 0 20px;color:#47605a}
+label{font-size:14px;font-weight:650;display:block}
+input,select{width:100%;background:#fff;color:#103c34;border:1px solid #a4b7ae;padding:10px;border-radius:7px;font:600 16px system-ui;margin:5px 0 0;min-width:0}
+:focus-visible{outline:3px solid #d56e31;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.check{display:flex;gap:10px;align-items:center;font-weight:500;margin:16px 0 10px}
+.check input{width:20px;height:20px;accent-color:#103c34;margin:0}
+.note{font-size:13px;margin:0}
+#alert{color:#8e3315;font-weight:700;margin:6px 0}
+figure{margin:0;text-align:center}
+.device{margin:auto;max-width:314px;border-radius:39px;background:#182322;box-shadow:inset 0 0 0 3px #3f4946,0 16px 28px #183d3020;padding:19px 14px 12px}
+.screen{aspect-ratio:480/800;background:#fffdf6;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;font-variant-numeric:tabular-nums}
+.bar{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;background:#103c34;color:#d6fb9a;padding:15px 0}
+.hero{background:#d7f59d;flex:1.5;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.hero b{font-size:15px}
+output{font-size:clamp(34px,5.4vw,52px);letter-spacing:-.055em;line-height:1.25;font-weight:820}
+.row{flex:1;display:flex;justify-content:center;align-items:center;border-bottom:1px solid #d0d9cf;flex-direction:column;font-size:13px}
+.row strong{font-size:27px;line-height:1.15;letter-spacing:-.03em}
+.mark{font-size:11px;letter-spacing:.24em;color:#ccd6ce;margin:12px 0 0}
+figcaption{margin-top:20px;font-size:13px;color:#49675e}
+@media(max-width:730px){main{grid-template-columns:1fr;gap:24px;padding:24px 16px}figure{grid-row:1}.device{max-width:225px;padding:12px 10px;border-radius:26px}.mark{font-size:9px;margin-top:9px}.row strong{font-size:21px}.bar{padding:9px}.hero b,.row{font-size:12px}figcaption{margin:14px auto 0;max-width:41ch}header small{font-size:10px}}
+</style>
+<header><svg width="32" height="24" viewBox="0 0 40 25" aria-hidden="true"><path fill="#c4f16a" d="M0 24 16 1l6 9 5-7 13 21H28L16 9 6 24z"/></svg>Gravel Scout<small>FIELD PREVIEW</small></header>
+<main>
+<section>
+<h1>Edge 1050 pacing</h1>
+<p>Try a checkpoint, a stop or a detour. The green area shows the selected field. The other rows help explain the calculation.</p>
+<label>Example ride<select id="scenario">
+<option value="normal">80 km · halfway</option>
+<option value="arrive">60 km · arriving at the stop</option>
+<option value="during">60 km · halfway through the stop</option>
+<option value="leave">60 km · leaving the stop</option>
+<option value="ahead">80 km · 2 km detour ahead</option>
+<option value="behind">80 km · 2 km detour already ridden</option>
+<option value="missing">Navigation unavailable</option>
+<option value="custom" disabled>Custom ride</option>
+</select></label>
+<div class="grid">
+<label>Course (km)<input type="number" min="0.001" step="0.001" id="course"></label>
+<label>Goal (minutes)<input type="number" min="1" step="1" id="goal"></label>
+<label>Distance ridden (km)<input type="number" min="0" step="any" id="ridden"></label>
+<label>Distance left (km)<input type="number" min="0" step="any" id="left" placeholder="No route"></label>
+<label>Elapsed (minutes)<input type="number" min="0" step="any" id="elapsed"></label>
+<label>Timer (minutes)<input type="number" min="0" step="any" id="timer"></label>
+<label>Planned stops (min)<input type="number" min="0" step="1" id="stops"></label>
+<label>Display<select id="metric"><option>Need km/h</option><option>Delta (-ahead)</option><option>Target ETA</option><option>Timer ETA</option></select></label>
+</div>
+<label class="check"><input type="checkbox" id="credit">Count timer pauses toward planned stops</label>
+<p class="note">Use this only if you pause the timer for planned stops. Traffic lights and auto-pause can also count. The goal includes all stops.</p>
+<p id="alert" role="alert"></p>
+</section>
+<figure>
+<div class="device"><div class="screen" aria-live="polite">
+<div class="bar">Edge 1050 · Preview</div>
+<div class="hero"><b id="label"></b><output id="value"></output></div>
+<div class="row">Finish target difference<strong id="diff"></strong></div>
+<div class="row">Finish at target pace<strong id="plan"></strong></div>
+<div class="row">Finish at timer pace<strong id="avg"></strong></div>
+<div class="row">Planned stops remaining<strong id="pause"></strong></div>
+</div><div class="mark">GRAVEL SCOUT</div></div>
+<figcaption>480 × 800 proportions. Illustrative layout. The device controls the actual typography and shows one selected value.</figcaption>
+</figure>
+</main>
+<script>
+"use strict";
+// SHARED_PACE
+const el = id => document.getElementById(id);
+const keys = ['course','goal','ridden','left','elapsed','timer','stops'];
+const examples = {
+  normal:[80,160,40,40,78,78,5],
+  arrive:[60,180,20,40,70,70,15],
+  during:[60,180,20,40,77.5,70,15],
+  leave:[60,180,20,40,85,70,15],
+  ahead:[80,160,40,42,78,78,5],
+  behind:[80,160,42,40,78,78,5],
+  missing:[80,160,40,'',78,78,5]
+};
+function update(){
+  const [course,goal,ridden,left,elapsed,timer,stops]=keys.map(k=>el(k).valueAsNumber);
+  const credited=el('credit').checked?elapsed-timer:0;
+  const stopLeft=Math.max(0,stops-credited)*60;
+  const r=pace({plannedRouteM:course*1000,remainingM:left*1000,riddenM:ridden*1000,
+    elapsedS:elapsed*60,movingS:timer*60,targetFinishS:goal*60,plannedStopTotalS:stops*60,
+    plannedStopLeftS:stopLeft});
+  const error=!(course>0&&goal>stops&&stops>=0)?'Set plan':
+    (!Number.isFinite(left)||left<0)?'No route':left===0?'At end?':r.status==='invalid'?'Check inputs':'';
+  const metric=el('metric');
+  el('label').textContent=metric.selectedOptions[0].text;
+  el('value').textContent=error||[r.status==='noTimeLeft'?'No time':formatRequiredKmh(r.requiredKmh),
+    formatDuration(r.planDeltaS),formatDuration(r.finishOnPlanS),formatDuration(r.finishAtAvgS)][metric.selectedIndex];
+  const offset=Math.round(Math.abs(r.planDeltaS));
+  el('diff').textContent=error?'—':offset===0?'On time':formatDuration(offset)+(r.planDeltaS<0?' ahead':' behind');
+  el('plan').textContent=error?'—':formatDuration(r.finishOnPlanS);
+  el('avg').textContent=error?'—':formatDuration(r.finishAtAvgS);
+  el('pause').textContent=error?'—':formatDuration(stopLeft);
+  el('alert').textContent=error==='No route'?'Start course navigation for remaining distance.':
+    error==='At end?'?'Check the finish on your device. Zero distance alone cannot confirm it.':
+    error?'Check the plan, distances and times. Timer time cannot exceed elapsed time.':'';
+}
+function load(){
+  const name=el('scenario').value;
+  keys.forEach((k,i)=>el(k).value=examples[name][i]);
+  el('credit').checked=['arrive','during','leave'].includes(name);
+  update();
+}
+el('scenario').onchange=load;
+for(const key of [...keys,'credit'])el(key).oninput=()=>{el('scenario').value='custom';update()};
+el('metric').onchange=update;
+load();
+</script>
+</html>

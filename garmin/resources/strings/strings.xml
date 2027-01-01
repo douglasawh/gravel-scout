@@ -1,0 +1,12 @@
+<strings>
+  <string id="AppName">Gravel Scout</string>
+  <string id="Course">Original course length (metres)</string>
+  <string id="Goal">Finish target including stops (minutes)</string>
+  <string id="Stops">Total planned stops (minutes)</string>
+  <string id="Credit">Count paused timer time toward planned stops</string>
+  <string id="Metric">Display</string>
+  <string id="Speed">Required speed (km/h)</string>
+  <string id="Delta">Target difference (minus is ahead)</string>
+  <string id="Plan">Finish at target pace</string>
+  <string id="Average">Finish at timer pace</string>
+</strings>

@@ -19,6 +19,7 @@ The reference model starts at 237 W mFTP, 19.9 kJ FRC, 922 W Pmax and 43:25 TTE 
 | Goal | Start here |
 | --- | --- |
 | Use Ride Mode offline on Android | [Private setup over USB](#private-android-setup-over-usb) |
+| Try the Edge 1050 pacing prototype | [Offline preview and Connect IQ setup](garmin/README.md) |
 | Find gravel without a Strava token | [OpenStreetMap search](#start-from-gravel-roads-without-an-account) |
 | Search locally across a wider area | [Regional OSM extract](#wider-offline-search-with-a-regional-extract) |
 | Check a route or import starred segments | [GPX and Strava imports](#additional-imports) · [Local sign-in](#optional-local-strava-sign-in) |
