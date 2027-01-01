@@ -17,3 +17,10 @@ private/
 *.ics
 digest.txt
 digest.html
+
+# Local Connect IQ builds and developer keys
+/garmin/bin/
+*.der
+*.pem
+*.prg
+*.iq

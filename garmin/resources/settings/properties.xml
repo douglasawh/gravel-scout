@@ -1,0 +1,7 @@
+<properties>
+  <property id="courseM" type="number">0</property>
+  <property id="goalMin" type="number">0</property>
+  <property id="stopMin" type="number">0</property>
+  <property id="creditPauses" type="boolean">false</property>
+  <property id="metric" type="number">0</property>
+</properties>
