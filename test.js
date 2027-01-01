@@ -1023,3 +1023,22 @@ const v8Csv=rm.formatTargetCsv("Loop",{totalKm:20,corridorMeters:250,matches:[
 assert.ok(v8Csv.includes(",go_gte_0,badges"));
 assert.ok(v8Csv.includes("Go (≥0%)"));
 console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity checks passed");
+
+// Synthetic venue lies between samples, on both legs of an out-and-back.
+{
+  const ev=require("./web/events"),hour=3600000;
+  const track=[0,0.18,0].map(lon=>({lat:0,lon}));
+  const options={start:0,speed:20,radius:100,buffer:0};
+  const check=(start,end,opts=options)=>ev.conflicts(track,[0,20,40],[{lat:0,lon:0.09,start,end}],opts);
+  const hits=check(0,2*hour);
+  assert.deepEqual(hits.map(h=>Math.round(h.km)),[10,30]);
+  assert.equal(Math.round(hits[1].eta),1.5*hour);
+  assert.equal(check(hour,2*hour).length,1);
+  assert.equal(check(0.7*hour,0.8*hour).length,0);
+  assert.equal(check(0.7*hour,0.8*hour,{...options,buffer:15}).length,1);
+  assert.equal(check(0,2*hour,{...options,start:3*hour}).length,0);
+  assert.equal(ev.conflicts(track,[0,20,40],[{lat:0,lon:0.18,start:0,end:2*hour}],options).length,1);
+  assert.equal(ev.conflicts(track,[0,20,40],[{lat:1,lon:0,start:0,end:2*hour}],options).length,0);
+  assert.equal(ev.venueEvent({dates:{start:{dateTime:"2027-01-01T00:00Z"}}}),null);
+  console.log("Event route and time checks passed");
+}

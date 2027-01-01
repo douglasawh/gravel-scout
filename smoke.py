@@ -6,6 +6,47 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv("SCOUT_CHROMIUM"))
+    # Synthetic venue and a local GPX. Intercept every provider request.
+    def mock_events(route):
+        from urllib.parse import parse_qs, urlsplit
+        query = parse_qs(urlsplit(route.request.url).query)
+        assert set(query) == {"apikey", "city", "startDateTime", "endDateTime", "size", "sort", "page"}
+        assert query["city"] == ["Test City"]
+        item = {"name": "Test Stadium", "dates": {"start": {"dateTime": "2027-04-01T09:00:00Z"}},
+                "_embedded": {"venues": [{"location": {"latitude": "0", "longitude": "0.09"}}]}}
+        route.fulfill(json={"page": {"totalPages": 1}, "_embedded": {"events": [item, {}]}},
+                      headers={"Access-Control-Allow-Origin": "*"})
+    ep = browser.new_page(timezone_id="UTC")
+    ep.set_default_timeout(5000)
+    ep.route("https://app.ticketmaster.com/**", mock_events)
+    ep.goto(Path("web/index.html").resolve().as_uri())
+    ep.evaluate("document.querySelector('#routeMatchPanel').open=true")
+    ep.set_input_files("#rwgpsGpxFile", {"name": "loop.gpx", "mimeType": "application/gpx+xml",
+        "buffer": b'<gpx><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.18"/><trkpt lat="0" lon="0"/></gpx>'})
+    ep.click("#eventPanel > summary")
+    ep.fill("#eventDeparture", "2027-04-01T08:30")
+    ep.fill("#eventCity", "Test City")
+    ep.fill("#eventKey", "dummy")
+    ep.click("#eventSearch")
+    ep.wait_for_selector("#eventHits li")
+    assert ep.locator("#eventHits li").count() == 2
+    assert "3 h assumed" in ep.inner_text("#eventHits")
+    assert "1 missing" in ep.inner_text("#eventSource")
+    ep.fill("#eventBuffer", "0")
+    assert ep.locator("#eventHits li").count() == 1
+    ep.fill("#eventDeparture", "2027-04-01T15:00")
+    assert "0 potential conflicts" in ep.inner_text("#eventStatus")
+    ep.fill("#eventDeparture", "2027-04-01T08:30")
+    assert ep.locator("#eventHits li").count() == 1
+    ep.click("#eventPanel details summary")
+    for field, value in (("Name", "Street closure"), ("Lat", "0"), ("Lon", "0.09"),
+                         ("Start", "2027-04-01T08:00"), ("End", "2027-04-01T09:00")):
+        ep.fill("#event" + field, value)
+    ep.click("#eventAdd")
+    assert "Street closure" in ep.inner_text("#eventHits")
+    ep.click("#eventClear")
+    assert not ep.input_value("#eventKey") and not ep.inner_text("#eventHits")
+    ep.close()
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))

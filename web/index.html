@@ -236,6 +236,35 @@
 <label>Or upload GPX<input type="file" id="rwgpsGpxFile" accept=".gpx,application/gpx+xml"></label>
 </nav>
 <p id="rwgpsStatus" role="status">Paste a public RideWithGPS route URL or upload a GPX file offline. Zero Strava API scraping or LLM calls.</p>
+<details id="eventPanel"><summary>Check events and closures along this route</summary>
+<p>Load a route above. Enter times in your device’s time zone. Arrival estimates assume constant speed including stops. The buffer applies before and after each event.</p>
+<nav class="controls">
+<label>Ride departure<input type="datetime-local" id="eventDeparture"></label>
+<label>Average km/h<input type="number" id="eventSpeed" value="30" min="1" max="150" step="any"></label>
+<label>Venue radius · m<input type="number" id="eventRadius" value="500" min="1" max="10000"></label>
+<label>Buffer · min<input type="number" id="eventBuffer" value="60" min="0" max="720"></label>
+</nav>
+<p id="eventStatus" role="status">Load a GPX or RideWithGPS route first.</p>
+<ol id="eventHits"></ol>
+<p>Optional search sends your city, a date range around departure and your key to Ticketmaster. Your track stays local. Search one city at a time. Changing the city, ride date or route clears search results.</p>
+<nav class="controls">
+<label>City<input id="eventCity" placeholder="Minneapolis"></label>
+<label>Ticketmaster Discovery API key<input type="password" autocomplete="off" id="eventKey"></label>
+<button type="button" id="eventSearch">Search Ticketmaster</button>
+</nav>
+<p id="eventSource" role="status"></p>
+<details><summary>Add a race, closure or other event manually</summary>
+<nav class="controls">
+<label>Event name<input id="eventName"></label>
+<label>Latitude<input type="number" step="any" id="eventLat"></label>
+<label>Longitude<input type="number" step="any" id="eventLon"></label>
+<label>Starts<input type="datetime-local" id="eventStart"></label>
+<label>Ends<input type="datetime-local" id="eventEnd"></label>
+<button type="button" id="eventAdd">Add event</button>
+</nav><p id="eventManual" role="status"></p></details>
+<p>Only loaded events are checked. Missing events, street restrictions and crowds can still affect the ride. Verify local closure notices. Entries last until you clear them or reload.</p>
+<button type="button" id="eventClear">Clear events and key</button>
+</details>
 <p id="rwgpsSummaryBar" role="status"></p>
 <div class="scroll"><table id="rwgpsTable" hidden><thead><tr><th>Route km</th><th>Fatigue</th><th>Segment</th><th>Len</th><th>Target</th><th>Fresh → Fatigued</th><th>Wind / Crr Δ</th><th>TT</th><th>Stops</th><th>Notes</th></tr></thead><tbody id="rwgpsRows"></tbody></table></div>
 </details>
@@ -294,7 +323,7 @@
 </details>
 <button id="closeAnalysis" class="primary">Close</button>
 </dialog>
-<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="running.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="route-match.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
+<script src="geo.js"></script><script src="wind.js"></script><script src="model.js"></script><script src="gpx.js"></script><script src="trips.js"></script><script src="running.js"></script><script src="storage.js"></script><script src="targets.js"></script><script src="route-match.js"></script><script src="events.js"></script><script src="app.js"></script><script src="planner.js"></script><script src="map.js"></script>
 <script src="weather.js"></script>
 <script src="analysis.js"></script><script src="assessment.js"></script><script src="assess.js"></script><script src="tp-import.js"></script><script src="details.js"></script>
 <script src="curve.js"></script>

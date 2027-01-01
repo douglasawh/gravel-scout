@@ -641,6 +641,7 @@ draw();
 
 (()=>{
   if(!$("routeMatchPanel"))return;
+  const setEventRoute=rideEvents.bind($);
   let lastRoutePoints=null,lastRouteName="",lastRouteResult=null;
   const renderRouteMatches=()=>{
     const tbody=$("rwgpsRows"),table=$("rwgpsTable"),status=$("rwgpsStatus");
@@ -709,8 +710,10 @@ draw();
     const status=$("rwgpsStatus");
     status.textContent="Fetching RideWithGPS route…";
     try{
+      setEventRoute(null);
       const r=await fetchRwgpsRoutePoints($("rwgpsUrl").value);
       lastRoutePoints=r.points;lastRouteName=r.name+" ("+r.source.toUpperCase()+")";
+      setEventRoute(lastRoutePoints);
       renderRouteMatches();
     }catch(err){
       status.textContent=err.message;
@@ -719,9 +722,11 @@ draw();
   $("rwgpsGpxFile").onchange=async e=>{
     const file=e.target.files?.[0];if(!file)return;
     try{
+      setEventRoute(null);
       const xml=await file.text();
       lastRoutePoints=parseGpxPoints(xml);
       lastRouteName=file.name;
+      setEventRoute(lastRoutePoints);
       renderRouteMatches();
     }catch(err){
       $("rwgpsStatus").textContent=err.message;
