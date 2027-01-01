@@ -72,6 +72,8 @@ with sync_playwright() as api:
     assert plan["splits"] == [{"km":20,"speed":40,"minutes":15}]
     assert len(plan["track"]) == 64 and plan["speed"] == 20 and plan["goal"] == 120
     def reopen():
+        # Clearing the previous route removes its rows before the new GPX is parsed.
+        ep.wait_for_selector("#paceLoad:enabled", state="attached")
         ep.set_input_files("#paceLoad", {"name":"plan.json","mimeType":"application/json","buffer":payload})
     ep.fill("#eventSpeed", "25")
     reopen()
