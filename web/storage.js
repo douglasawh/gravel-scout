@@ -27,6 +27,10 @@ function checkedBackup(input){
       if(!valid(b[key],.1,1.5))throw Error("Invalid position CdA.");
       bike[key]=b[key];
     }
+    if(b.roadCrr!==undefined){
+      if(!valid(b.roadCrr,.001,.1))throw Error("Invalid road rolling coefficient.");
+      bike.roadCrr=b.roadCrr;
+    }
     if(b.tires!=null)bike.tires=checkedTires(b.tires);
     return bike;
   });

@@ -26,7 +26,7 @@ function sensitivity(s,profile,wind){
   const bike=profile.bikes[profile.active];
   const scales=s.surface==="Gravel"?[.75,1,1.5]:[1];
   return scales.map(scale=>{
-    const crr=s.surface==="Gravel"?bike.crr*scale:.005;
+    const crr=s.surface==="Gravel"?bike.crr*scale:(bike.roadCrr??.005);
     const changed={...profile,active:0,bikes:[{...bike,crr}]};
     const row=estimate(s,changed,false,wind);
     return {scale,crr,solo:row.solo,group:row.assisted,
@@ -38,7 +38,7 @@ function rankCSV(rows,scenario){
   const category=scenario.recordType==="QOM"?"qom":"kom";
   const headings=["collection","bike","attempt","wind","gravel_crr","power_percent","name","strava_id","status",category+"_checked","km","grade_percent","surface",category+"_seconds",
     "pr_seconds","athletes","km_from_start","target_kmh","solo_w","group_w","available_w","reserve_percent",
-    "curve_source","effective_cda","bike_kg","approach_km","crossover_km","early_pull_pct","late_pull_pct","your_pull_pct","follower_drag_pct","position","pair_min_minutes","condition","km_from_drive","possible_record","start_name"];
+    "curve_source","effective_cda","bike_kg","approach_km","crossover_km","early_pull_pct","late_pull_pct","your_pull_pct","follower_drag_pct","position","pair_min_minutes","condition","km_from_drive","possible_record","start_name","road_crr"];
   const quote=value=>{
     let v=String(value??"");
     if(typeof value==="string"&&/^[\s\x00-\x1f]*[=+@\-]/.test(v))v="'"+v;
@@ -48,7 +48,7 @@ function rankCSV(rows,scenario){
     s.km,s.grade,s.surface,s.kom,s.pr,s.athletes,+s.dist.toFixed(2),s.speed?+(s.speed*3.6).toFixed(2):null,
     ...[s.solo,s.assisted,s.available,s.reserve].map(v=>v==null?null:+v.toFixed(2)),
     s.source,s.cda,s.bikeKg,s.plan?.approach,s.plan?.crossover,s.plan?.early,s.plan?.late,
-    s.plan?+s.plan.lead.toFixed(2):null,scenario.draft,scenario.position,scenario.minMinutes,s.texture,s.gap==null?null:+s.gap.toFixed(2),s.record?"Review":"",scenario.start])]
+    s.plan?+s.plan.lead.toFixed(2):null,scenario.draft,scenario.position,scenario.minMinutes,s.texture,s.gap==null?null:+s.gap.toFixed(2),s.record?"Review":"",scenario.start,scenario.roadCrr??.005])]
     .map(line=>line.map(quote).join(",")).join("\r\n")+"\r\n";
 }
 if(typeof module!=="undefined")module.exports={finishTime,sensitivity,rankCSV};

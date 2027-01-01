@@ -140,6 +140,10 @@ with sync_playwright() as api:
     assert "No matching segments" in page.inner_text("#winner")
     page.select_option("#historyFilter","All")
     upload({"wattsBySecond": {"1": 1200}})
+    page.click("#fields details summary")
+    assert "Kept" in page.inner_text("#fields details")
+    assert "1200" in page.inner_text("#fields details")
+    page.click("#fields details summary")
     assert page.input_value("[name=w0]") == "1200"
     page.select_option("[name=source1]", "Interrupted")
     page.check("[name=newBike]")
@@ -260,6 +264,12 @@ with sync_playwright() as api:
     page.select_option("#topSport","Ride")
     assert page.locator("#topRows tr").count()==1
     page.click("#profile")
+    page.fill("[name=front]","40")
+    page.fill("[name=roadCrr]","0.004")
+    page.click("#road30")
+    assert page.input_value("[name=width]")=="30"
+    assert page.input_value("[name=front]")==""
+    assert page.input_value("[name=roadCrr]")=="0.004"
     page.click("#gravel35")
     assert page.input_value("[name=width]")=="35"
     assert page.is_checked("[name=tubeless]")

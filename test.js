@@ -486,3 +486,17 @@ console.log("Top 10 record comparison checks passed");
   assert.equal(filterRows(targets,{...opts,maxTravel:10}).length,0);
   console.log("TT filter, trail running and transport separation checks passed");
 }
+
+{
+  const road={...s,surface:"Road"};
+  const profile={...defaults,bikes:[{...defaults.bikes[0],roadCrr:.0035}]};
+  const restored=checkedBackup({profile,segments:[road]}).profile;
+  assert.equal(restored.bikes[0].roadCrr,.0035);
+  assert.ok(estimate(road,restored,false).solo<estimate(road,defaults,false).solo);
+  assert.equal(estimate(s,restored,false).solo,estimate(s,defaults,false).solo);
+  assert.equal(sensitivity(road,restored)[0].crr,.0035);
+  assert.equal(sensitivity(road,defaults)[0].crr,.005);
+  assert.ok(rankCSV([estimate(road,restored,false)],{roadCrr:.0035}).includes('"0.0035"'));
+  assert.throws(()=>checkedBackup({profile:{...profile,bikes:[{...defaults.bikes[0],roadCrr:-.1}]},segments:[]}));
+  console.log("Independent road and gravel setup checks passed");
+}

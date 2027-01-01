@@ -124,7 +124,7 @@ python3 -m venv .venv
 
 The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. The two-minute peak uses a continuous 120-second window.
 
-Import the resulting JSON and review before saving. Only peak watts by duration leave the script. It counts zero watts, breaks windows on gaps or missing power and never joins rides. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
+Import the resulting JSON and open **Compare power with saved profile** to check each incoming wattage, difference and previous source before saving. A change against an interrupted or estimated point is not evidence of a fitness change. Cancel to keep the original curve. Only peak watts by duration leave the script. It counts zero watts, breaks windows on gaps or missing power and never joins rides. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
 
 ## Model and limits
 
@@ -135,7 +135,7 @@ P = max(0, v × [mass × 9.81 × (grade + Crr) + 0.5 × 1.225 × CdA × v² × (
 reserve = 100 × (1 − P / available watts)
 ```
 
-Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. The default 22% drag reduction applies only while following. Older bike profiles retain their stored draft percentage, so review it if you previously averaged in turns on the front. Road Crr is fixed at 0.005. Unknown surfaces, missing records, nonpositive required power and targets outside the active power curve are unranked.
+Higher reserve ranks first. A 10% reserve means the model needs 90% of your estimated capacity. It is not a success probability. The default 22% drag reduction applies only while following. Older bike profiles retain their stored draft percentage, so review it if you previously averaged in turns on the front. Road Crr defaults to 0.005 and is adjustable per setup. Unknown surfaces, missing records, nonpositive required power and targets outside the active power curve are unranked.
 
 The default model assumes still air, a rolling start and constant average grade. It omits acceleration, entry speed, corners, elevation changes, weather, fatigue and gravel variability. Expect especially large errors for short sprints and rolling courses. Test sensitivity to Crr and draft before drawing conclusions.
 
@@ -373,4 +373,4 @@ Run | 3 | Example path | 1.20 | 5 | 5:30 | 2025-01-02
 
 Use Ride, Run or Virtual Ride, ranks 2–10 and m:ss or h:mm:ss. Use the displayed elevation and elapsed effort time. Import replaces this list after validation. Private cycling backups include the list. Cycling and running look for a unique result of the same sport by name and distance within 10 m. Check the match before relying on it. For cycling, filter to **Second place** and sort by **Seconds to win** or **Percent to cut**. The table uses the selected KOM or QOM across all saved locations, even for segments outside the current map radius. Behind shows seconds to tie. To win includes one additional second. Percent to cut divides the required improvement by your listed time. Faster listed times are flagged for verification. Missing or ambiguous matches do not receive a gap. A placement alone does not supply a current record, surface, grade, location or Strava ID. Virtual results remain available only in the list.
 
-In **Rider & bikes** the Schwalbe gravel preset fills 35 mm and tubeless, clears pressures, and leaves rolling resistance unchanged. Edit any field, give each setup a distinct name and select **Save as a separate bike or tire setup** to preserve the previous configuration. Switch setups with the Bike selector.
+In **Rider & bikes** choose the Schwalbe 35 mm gravel or Continental GP5000 30 mm road preset. Both set tubeless, clear pressures and leave coefficients unchanged. Enter rolling coefficients separately for road and gravel. Older setups retain the road default of 0.005. Edit any field, give each setup a distinct name and select **Save as a separate bike or tire setup** to preserve the previous configuration. Switch setups with the Bike selector.

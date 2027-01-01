@@ -64,7 +64,7 @@ function estimate(s, profile, group, wind=null, record=s.kom) {
   const t = s.kom-1, available = capacity(t,profile.watts,profile.seconds);
   if (!available) return {...base,outsideCurve:true};
   const bike = profile.bikes[profile.active], speed = s.km*1000/t;
-  const rolling = s.surface==="Road" ? 0.005 : bike.crr;
+  const rolling = s.surface==="Road" ? (bike.roadCrr??0.005) : bike.crr;
   const ground = (profile.mass+bike.kg)*9.81*(rolling+s.grade/100);
   const airflow=wind?.series?effortWind(s,speed,wind.series):relativeDrag(s,speed,wind);
   if(!airflow) return {...base,missingBearing:true};

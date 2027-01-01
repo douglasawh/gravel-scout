@@ -383,8 +383,10 @@ function editRider(draft){
     field("name","Bike name",b.name)+'<label><input style="width:auto;display:inline" type="checkbox" name="newBike"> Save as a separate bike or tire setup</label><div class="grid">'+
     field("kg","Bike + cargo · kg",b.kg,1,100)+field("mass","Rider + kit · kg",draft.mass,20,300)+
     field("cda","Rider + bike CdA · m²",b.cda,.1,1.5)+field("crr","Gravel rolling coefficient",b.crr,.001,.1)+
+    field("roadCrr","Road rolling coefficient",b.roadCrr??.005,.001,.1)+
     field("hoods","Hoods CdA · m²",b.hoods??.38,.1,1.5)+field("drops","Drops CdA · m²",b.drops??.33,.1,1.5)+
     field("height","Height · cm (optional)",draft.height,80,250,true)+
+    '<button type="button" id="road30">Continental GP5000 · 30 mm tubeless</button>'+
     '<button type="button" id="gravel35">Schwalbe gravel · 35 mm tubeless</button>'+
     field("tire","Tire model (optional)",tires.model,null,null,true)+
     field("width","Tire width · mm",tires.width,15,150)+
@@ -414,7 +416,7 @@ function editRider(draft){
       }else delete p.cp;
       if(v.height)p.height=+v.height;else delete p.height;
       if(v.newBike) p.active=p.bikes.length;
-      p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr,hoods:+v.hoods,drops:+v.drops,tires:setup};
+      p.bikes[p.active]={name:v.name,kg:+v.kg,cda:+v.cda,crr:+v.crr,roadCrr:+v.roadCrr,hoods:+v.hoods,drops:+v.drops,tires:setup};
       p.mass=+v.mass;p.draft=+v.draft;
       p.sources=curve.map((w,i)=>{
         if(v["source"+i])return v["source"+i];
@@ -428,14 +430,16 @@ function editRider(draft){
       p.custom=p.custom||p.sources.some(v=>!["Example","Unverified"].includes(v));
       p.watts=curve;
     });
-  $("gravel35").onclick=()=>{
+  function presetTires(model,width){
     const f=form.elements;
-    f.tire.value="Schwalbe gravel";
-    f.width.value=35;
+    f.tire.value=model;
+    f.width.value=width;
     f.tubeless.checked=true;
     f.front.value=f.rear.value="";
     f.tire.focus();
-  };
+  }
+  $("gravel35").onclick=()=>presetTires("Schwalbe gravel",35);
+  $("road30").onclick=()=>presetTires("Continental GP5000",30);
 };
 $("upload").onclick=()=>$("file").click();
 $("file").onchange=async e=>{
@@ -483,10 +487,25 @@ $("file").onchange=async e=>{
       const indices=times.map(t=>previous.indexOf(t));
       editRider({...p,seconds:times,watts:indices.map(i=>p.watts[i]),
         sources:indices.map(i=>p.sources?.[i]||(p.custom?"Unverified":"Example"))});
+      const review=document.createElement("details"),table=document.createElement("table");
+      const title=document.createElement("summary");
+      title.textContent="Compare power with saved profile";
+      const header=table.insertRow();
+      for(const label of ["Duration","Saved W","Prior source","Incoming W","Change W"]){
+        const th=document.createElement("th");th.textContent=label;header.append(th);
+      }
+      const scroll=document.createElement("div");
+      scroll.className="recordScroll";scroll.append(table);review.append(title,scroll);
+      $("fields").querySelector("p").after(review);
       let count=0;
       times.forEach((t,i)=>{
-        const w=items.wattsBySecond[t];
-        if(Number.isFinite(w) && w>0 && w<=3500){
+        const w=items.wattsBySecond[t],prior=p.watts[indices[i]];
+        const row=table.insertRow(),hasIncoming=extra.includes(t);
+        const change=hasIncoming&&prior!=null?Math.round((w-prior)*10)/10:null;
+        for(const value of [clock(t),prior??"—",prior==null?"—":(p.sources?.[indices[i]]||(p.custom?"Unverified":"Example")),
+            hasIncoming?w:"Kept",change==null?"—":(change>0?"+":"")+change])
+          row.insertCell().textContent=value;
+        if(hasIncoming){
           form.elements["w"+i].value=w;
           form.elements["w"+i].dataset.imported=String(w);
           if(items.estimated===true)form.elements["w"+i].dataset.source="Estimated";
@@ -494,7 +513,7 @@ $("file").onchange=async e=>{
           count++;
         }
       });
-      $("fields").querySelector("p").textContent=(items.estimated===true?"Estimated curve. ":"")+"Loaded "+count+" of "+times.length+" power values. Missing durations retain previous estimates. Check every value before saving.";
+      $("fields").querySelector("p").textContent=(items.estimated===true?"Estimated curve. ":"")+"Loaded "+count+" of "+times.length+" power values. Missing durations retain saved values and sources. Check every value before saving.";
       return;
     }
     if(!Array.isArray(items)||!items.length) throw Error("Expected a nonempty segment array.");
