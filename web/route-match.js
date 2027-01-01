@@ -103,6 +103,8 @@ function matchSegmentsToRoute(segments,points,options={}){
   const totalMassKg=Number.isFinite(options.totalMassKg)?options.totalMassKg:95;
   const cda=Number.isFinite(options.cda)?options.cda:0.35;
   const rho=Number.isFinite(options.rho)?options.rho:1.225;
+  const penalty=[0,0.5,1].includes(options.penalty)?options.penalty:1;
+  const swing=Number.isFinite(options.swing)?Math.min(100,Math.max(0,options.swing)):20;
   const durFn=typeof options.durabilityFn==="function"?options.durabilityFn
     :(typeof durabilityFactor==="function"?durabilityFactor
     :((dur,pkj)=>{
@@ -143,14 +145,14 @@ function matchSegmentsToRoute(segments,points,options={}){
     const kmIntoRoute=Math.round(cumKm[bestStartIdx]*100)/100;
     const fatigue=fatigueBucket(kmIntoRoute);
     const ttScore=s.ttValue?.score??null;
-    const worthTrying=Boolean(s.opportunityOverride||(s.reserve!=null&&s.reserve>=0)||(ttScore!=null&&ttScore>=70));
     const targetLabel=targetMode==="top10"?"Top 10":(s.targetMode==="top10"?"Top 10":recordType);
     const interruptions=Number.isFinite(s.interruptionCount)?s.interruptionCount
       :(Number.isFinite(s.controls?.total)?s.controls.total:null);
 
     const estimatedPriorKj=Math.round(kmIntoRoute*kjPerKm);
     const durSec=Number.isFinite(s.durationSec)?s.durationSec:(Number.isFinite(s.kom)&&s.kom>1?s.kom-1:300);
-    const dFactor=durFn(durSec,estimatedPriorKj,options.durability);
+    const modeled=durFn(durSec,estimatedPriorKj,options.durability);
+    const dFactor=penalty===1?modeled:1-penalty*(1-modeled);
     const fatigueAdjustedWatts=s.available!=null?Math.round(s.available*dFactor):null;
 
     // Bearing from route track (start -> end or next point), or segment heading override
@@ -177,16 +179,19 @@ function matchSegmentsToRoute(segments,points,options={}){
         windDeltaW=Math.round(((windAero-stillAero)*speedMs)/0.97);
       }
     }
-    const baseCrr=Number.isFinite(s.crr)?s.crr:(s.surface==="Road"?0.005:0.0055);
+    const baseCrr=s.crr??(s.surface==="Road"?(options.roadCrr??0.005):(options.crr??0.0055));
     const surfaceDeltaW=(overrideCrr!=null&&speedMs!=null)?Math.round((totalMassKg*9.81*(overrideCrr-baseCrr)*speedMs)/0.97):0;
 
     const baseReqW=options.group&&s.assisted!=null?s.assisted:(s.solo??s.assisted??null);
     const reqW=baseReqW!=null?Math.max(0,baseReqW+windDeltaW+surfaceDeltaW):null;
-    const fatigueAdjustedReserve=(s.available!=null&&reqW!=null&&reqW>0)
-      ?Math.round(1000*(1-reqW/(s.available*dFactor)))/10
-      :(s.reserve!=null?Math.round(1000*(1-(1-s.reserve/100)/dFactor))/10:null);
-
+    const capacityW=s.available>0?s.available*dFactor:null;
+    const marginW=capacityW!=null&&reqW!=null?capacityW-reqW:null;
+    const fatigueAdjustedReserve=marginW!=null?100*marginW/capacityW
+      :(s.reserve!=null?100*(1-(1-s.reserve/100)/dFactor):null);
+    const closeCall=marginW!=null&&Math.abs(marginW)<=swing;
+    const worthTrying=Boolean(s.opportunityOverride||(fatigueAdjustedReserve!=null&&fatigueAdjustedReserve>=0)||ttScore>=70);
     const badges=[];
+    if(closeCall)badges.push("Close call");
     if(estimatedPriorKj>=2000)badges.push("Deep fatigue");
     if((typeof s.source==="string"&&s.source.includes("Interrupted"))||s.interrupted===true)badges.push("Interrupted curve");
     if(bearingMissingForWind)badges.push("No bearing");
@@ -205,7 +210,7 @@ function matchSegmentsToRoute(segments,points,options={}){
       directionChecked,
       fatigue,
       estimatedPriorKj,
-      durabilityFactor:dFactor,
+      durabilityFactor:dFactor,penalty,swing,marginW,closeCall,
       fatigueAdjustedWatts,
       fatigueAdjustedReserve,
       bearingDeg:routeBearing!=null?Math.round(routeBearing):null,
@@ -270,6 +275,7 @@ function formatTargetSheet(routeName,result){
   for(const m of result.matches){
     const resStr=m.reserve==null?"—":`${m.reserve>=0?"+":""}${m.reserve.toFixed(1)}% -> ${m.fatigueAdjustedReserve>=0?"+":""}${m.fatigueAdjustedReserve.toFixed(1)}% (~${m.estimatedPriorKj} kJ)`;
     const deltas=[];
+    if(m.marginW!=null)deltas.push(`${m.marginW.toFixed(1)} W margin (±${m.swing} W, ${100*m.penalty}% penalty applied)`);
     if(m.windDeltaW)deltas.push(`${m.windDeltaW>0?"+":""}${m.windDeltaW} W wind`);
     if(m.surfaceDeltaW)deltas.push(`${m.surfaceDeltaW>0?"+":""}${m.surfaceDeltaW} W surface`);
     const tagStr=m.badges?.length?` [${m.badges.join(", ")}]`:"";
@@ -289,7 +295,7 @@ function formatTargetCsv(routeName,result){
     "route","km_into_route","fatigue_bucket","segment_name","segment_id",
     "distance_km","duration_sec","target","bearing_deg","surface",
     "wind_delta_w","surface_delta_w","fresh_reserve_pct","fatigued_reserve_pct",
-    "estimated_prior_kj","fatigue_adjusted_w","go_gte_0","badges"
+    "estimated_prior_kj","fatigue_adjusted_w","go_gte_0","badges","margin_w","sensitivity_w","fatigue_penalty_pct","close_call"
   ];
   const lines=[header.join(",")];
   for(const m of (result&&Array.isArray(result.matches)?result.matches:[])){
@@ -313,7 +319,9 @@ function formatTargetCsv(routeName,result){
       m.estimatedPriorKj??"",
       m.fatigueAdjustedWatts??"",
       (m.fatigueAdjustedReserve??m.reserve??null)!=null?(m.fatigueAdjustedReserve??m.reserve)>=0?"Go (≥0%)":"No":"",
-      Array.isArray(m.badges)?m.badges.join("; "):""
+      Array.isArray(m.badges)?m.badges.join("; "):"",
+      m.marginW?.toFixed(2)??"",m.swing??"",m.penalty!=null?100*m.penalty:"",
+      m.marginW!=null?(m.closeCall?"Yes":"No"):""
     ];
     lines.push(row.map(csvCell).join(","));
   }
@@ -336,6 +344,10 @@ function filterAndSortMatches(matches,filter="all",sort="route"){
   let filtered=list;
   if(filter==="go"){
     filtered=list.filter(m=>{const r=effReserve(m);return r!=null&&r>=0;});
+  }else if(filter==="close"){
+    filtered=list.filter(m=>m.closeCall);
+  }else if(filter==="clear"){
+    filtered=list.filter(m=>m.marginW!=null&&m.marginW>m.swing);
   }else if(filter==="deep_fatigue"){
     filtered=list.filter(m=>(m?.estimatedPriorKj??0)>=2000);
   }
@@ -358,7 +370,7 @@ function filterAndSortMatches(matches,filter="all",sort="route"){
 }
 
 function readRoutePrefs(storage=typeof localStorage!=="undefined"?localStorage:null){
-  const defaults={kjPerKm:23,windMph:0,windFrom:"N",surfaceOverride:"default",tempF:"",filter:"all",sort:"route"};
+  const defaults={kjPerKm:23,penalty:1,swing:20,windMph:0,windFrom:"N",surfaceOverride:"default",tempF:"",filter:"all",sort:"route"};
   if(!storage||typeof storage.getItem!=="function")return defaults;
   try{
     const raw=storage.getItem(ROUTE_PREFS_KEY);
@@ -371,7 +383,9 @@ function readRoutePrefs(storage=typeof localStorage!=="undefined"?localStorage:n
       windFrom:["N","NE","E","SE","S","SW","W","NW"].includes(obj.windFrom)?obj.windFrom:defaults.windFrom,
       surfaceOverride:["default","smooth_tarmac","hardpack_gravel","loose_gravel","rough_mud"].includes(obj.surfaceOverride)?obj.surfaceOverride:defaults.surfaceOverride,
       tempF:(obj.tempF!==""&&obj.tempF!=null&&Number.isFinite(Number(obj.tempF)))?String(Number(obj.tempF)):"",
-      filter:["all","go","deep_fatigue"].includes(obj.filter)?obj.filter:defaults.filter,
+      penalty:[0,0.5,1].includes(obj.penalty)?obj.penalty:1,
+      swing:Number.isFinite(obj.swing)?Math.min(100,Math.max(0,obj.swing)):20,
+      filter:["all","go","close","clear","deep_fatigue"].includes(obj.filter)?obj.filter:defaults.filter,
       sort:["route","reserve","opportunity"].includes(obj.sort)?obj.sort:defaults.sort
     };
   }catch{
@@ -383,7 +397,7 @@ function saveRoutePrefs(prefs,storage=typeof localStorage!=="undefined"?localSto
   if(!storage||typeof storage.setItem!=="function")return false;
   try{
     storage.setItem(ROUTE_PREFS_KEY,JSON.stringify({
-      kjPerKm:prefs.kjPerKm,
+      kjPerKm:prefs.kjPerKm,penalty:prefs.penalty,swing:prefs.swing,
       windMph:prefs.windMph,
       windFrom:prefs.windFrom,
       surfaceOverride:prefs.surfaceOverride,
@@ -417,7 +431,7 @@ function clearRoutePrefs(storage=typeof localStorage!=="undefined"?localStorage:
   if(storage&&typeof storage.removeItem==="function"){
     try{storage.removeItem(ROUTE_PREFS_KEY);}catch{}
   }
-  return {kjPerKm:23,windMph:0,windFrom:"N",surfaceOverride:"default",tempF:"",filter:"all",sort:"route"};
+  return {kjPerKm:23,penalty:1,swing:20,windMph:0,windFrom:"N",surfaceOverride:"default",tempF:"",filter:"all",sort:"route"};
 }
 
 if(typeof module!=="undefined")module.exports={

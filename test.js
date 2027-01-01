@@ -1042,3 +1042,33 @@ console.log("Equipment presets, verified defaults, and Go (≥0%) label clarity 
   assert.equal(ev.venueEvent({dates:{start:{dateTime:"2027-01-01T00:00Z"}}}),null);
   console.log("Event route and time checks passed");
 }
+
+{
+  const late={km:2,lat:44.98,lon:-93.27,name:"Synthetic climb",kom:301,available:250,solo:226,reserve:9.6};
+  function scenario(penalty,swing=20,solo=226){
+    return rm.matchSegmentsToRoute([{...late,solo}],routePts,{
+      kjPerKm:75,penalty,swing,durabilityFn:()=>0.8
+    }).matches[0];
+  }
+  const full=scenario(1),half=scenario(0.5),fresh=scenario(0);
+  assert.deepEqual([full.marginW,half.marginW,fresh.marginW],[-26,-1,24]);
+  assert.equal(full.worthTrying,false);
+  assert.equal(half.closeCall,true);
+  assert.equal(fresh.worthTrying,true);
+  assert.deepEqual(rm.filterAndSortMatches([full,half,fresh],"close"),[half]);
+  assert.deepEqual(rm.filterAndSortMatches([full,half,fresh],"clear"),[fresh]);
+  assert.equal(scenario(0,24).closeCall,true);
+  assert.equal(scenario(1,0,200).closeCall,true);
+  assert.equal(rm.filterAndSortMatches([scenario(1,0,200.01)],"go").length,0);
+  assert.equal(rm.filterAndSortMatches([scenario(1,0,200)],"go").length,1);
+  assert.equal(scenario(0,0,0).fatigueAdjustedReserve,100);
+  const result={matches:[half],totalKm:10,corridorMeters:250};
+  assert.ok(rm.formatTargetSheet("Test",result).includes("-1.0 W margin"));
+  assert.ok(rm.formatTargetCsv("Test",result).endsWith(",-1.00,20,50,Yes"));
+  rm.saveRoutePrefs({penalty:0,swing:0,kjPerKm:0,filter:"close"},mockStore);
+  const saved=rm.readRoutePrefs(mockStore);
+  assert.deepEqual([saved.penalty,saved.swing,saved.kjPerKm,saved.filter],[0,0,0,"close"]);
+  assert.throws(()=>tp.importedPowerSources({interruptedSeconds:[600],missingBySecond:{600:600}},[600]),/Missing seconds/);
+  assert.throws(()=>tp.importedPowerSources({missingBySecond:{600:2}},[600]),/Missing seconds/);
+  console.log("Gap metadata, route scenarios and exact margin checks passed");
+}

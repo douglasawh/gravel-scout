@@ -113,6 +113,13 @@ function importedPowerSources(items, durations){
   if(!Array.isArray(flags)||flags.some(t=>!durations.includes(t)))
     throw Error("Interrupted durations must match incoming power values.");
   const paused=new Set(flags);
+  if(items.missingBySecond!==undefined){
+    const gaps=items.missingBySecond;
+    if(!gaps||typeof gaps!=="object"||Array.isArray(gaps)||
+       Object.keys(gaps).length!==paused.size||
+       flags.some(t=>!Number.isInteger(gaps[t])||gaps[t]<1||gaps[t]>=t))
+      throw Error("Missing seconds must match the interrupted durations.");
+  }
   return new Map(durations.map(t=>[t,paused.has(t)?"Interrupted":items.estimated===true?"Estimated":"Imported"]));
 }
 

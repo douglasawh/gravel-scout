@@ -46,6 +46,17 @@ with sync_playwright() as api:
     assert "Street closure" in ep.inner_text("#eventHits")
     ep.click("#eventClear")
     assert not ep.input_value("#eventKey") and not ep.inner_text("#eventHits")
+    ep.set_input_files("#rwgpsGpxFile", {"name": "effort.gpx", "mimeType": "application/gpx+xml",
+        "buffer": b'<gpx><trkpt lat="44.80" lon="-93.7"/><trkpt lat="45.11" lon="-93.7"/></gpx>'})
+    ep.wait_for_selector("#rwgpsRows tr")
+    ep.fill("#rwgpsKjPerKm", "75")
+    first = ep.inner_text("#rwgpsRows tr td:nth-child(7)")
+    ep.select_option("#routePenalty", "0")
+    assert first != ep.inner_text("#rwgpsRows tr td:nth-child(7)")
+    ep.fill("#routeSwing", "0")
+    ep.click("#rwgpsResetPrefs")
+    assert ep.input_value("#routePenalty") == "1"
+    assert ep.input_value("#routeSwing") == "20"
     ep.close()
     page = browser.new_page()
     errors = []
@@ -217,9 +228,9 @@ with sync_playwright() as api:
     page.reload()
     assert "Sample curve" in page.text_content("#lead"), page.text_content("#lead")
     assert page.locator("#curveInputs div").count()==4
-    upload({"wattsBySecond":{"18000":180,"21600":180,"28800":160},"interruptedSeconds":[28800]})
+    upload({"wattsBySecond":{"18000":180,"21600":180,"28800":160},"interruptedSeconds":[28800],"missingBySecond":{"28800":4}})
     page.wait_for_selector("#fields details table", state="attached")
-    assert "Interrupted" in page.text_content("#fields details table")
+    assert "Interrupted · 4 s missing" in page.text_content("#fields details table")
     page.get_by_role("button", name="Save changes").click()
     page.reload()
     assert page.locator("#curveInputs div").count()==7

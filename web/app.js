@@ -587,7 +587,7 @@ $("file").onchange=async e=>{
         const row=table.insertRow(),hasIncoming=extra.includes(t);
         const change=hasIncoming&&prior!=null?Math.round((w-prior)*10)/10:null;
         for(const value of [clock(t),prior??"—",prior==null?"—":(p.sources?.[indices[i]]||(p.custom?"Unverified":"Example")),
-            hasIncoming?w:"Kept",incoming.get(t)??"—",change==null?"—":(change>0?"+":"")+change])
+            hasIncoming?w:"Kept",items.missingBySecond?.[t]?"Interrupted · "+items.missingBySecond[t]+" s missing":incoming.get(t)??"—",change==null?"—":(change>0?"+":"")+change])
           row.insertCell().textContent=value;
         if(hasIncoming){
           form.elements["w"+i].value=w;
@@ -646,14 +646,18 @@ draw();
   const renderRouteMatches=()=>{
     const tbody=$("rwgpsRows"),table=$("rwgpsTable"),status=$("rwgpsStatus");
     tbody.replaceChildren();
-    if(!lastRoutePoints){table.hidden=true;lastRouteResult=null;return;}
+    lastRouteResult=null;
+    $("rwgpsSummaryBar").textContent="";
+    if(!lastRoutePoints){table.hidden=true;return;}
     try{
       const corridor=Math.max(10,Math.min(5000,+$("rwgpsCorridor").value||250));
       const sort=$("rwgpsSort").value;
       const targetMode=$("targetMode")?.value||"record";
       const recordType=data?.recordType||"KOM";
       const pool=visible;
-      const kjPerKm=Math.max(0,Math.min(80,+$("rwgpsKjPerKm")?.value||23));
+      const kjPerKm=Math.max(0,Math.min(80,Number($("rwgpsKjPerKm").value||23)));
+      const penalty=Number($("routePenalty").value);
+      const swing=Math.max(0,Math.min(100,Number($("routeSwing").value||20)));
       const windMph=Math.max(0,Math.min(60,+$("rwgpsWindMph")?.value||0));
       const windFrom=$("rwgpsWindFrom")?.value||"N";
       const surfaceOverride=$("rwgpsSurfaceOverride")?.value||"default";
@@ -661,16 +665,16 @@ draw();
       const tempC=fahrenheitToCelsius(tempFRaw);
       const filter=$("rwgpsFilter")?.value||"all";
       const rho=tempC!=null?airDensityKgM3(tempC):(selectedWind?.temp!=null?airDensityKgM3(selectedWind.temp):1.225);
-      saveRoutePrefs({kjPerKm,windMph,windFrom,surfaceOverride,tempF:tempFRaw,filter,sort});
+      saveRoutePrefs({kjPerKm,penalty,swing,windMph,windFrom,surfaceOverride,tempF:tempFRaw,filter,sort});
       const prof=activeProfile(),bk=prof.bikes[p.active];
-      const res=matchSegmentsToRoute(pool,lastRoutePoints,{corridorMeters:corridor,sort:"route",targetMode,recordType,kjPerKm,windMph,windFrom,surfaceOverride,totalMassKg:prof.mass+bk.kg,cda:bk.cda,rho,group:$("mode")?.value==="Group",durability:prof.durability||defaultDurabilityProfile});
+      const res=matchSegmentsToRoute(pool,lastRoutePoints,{corridorMeters:corridor,sort:"route",targetMode,recordType,kjPerKm,penalty,swing,crr:bk.crr,roadCrr:bk.roadCrr,windMph,windFrom,surfaceOverride,totalMassKg:prof.mass+bk.kg,cda:bk.cda,rho,group:$("mode")?.value==="Group",durability:prof.durability||defaultDurabilityProfile});
       const shown=filterAndSortMatches(res.matches,filter,sort);
       lastRouteResult={...res,matches:shown};
       const rhoNote=tempC!=null?" · "+tempFRaw+"°F (ρ "+rho.toFixed(3)+")":"";
       status.textContent=lastRouteName+" · "+res.totalKm.toFixed(1)+" km · "+shown.length+(shown.length!==res.matches.length?"/"+res.matches.length:"")+" segment"+(shown.length===1?"":"s")+" within "+res.corridorMeters+" m"+rhoNote+".";
       const sum=summarizeRouteMatches(shown);
       const sumBar=$("rwgpsSummaryBar");
-      if(sumBar)sumBar.textContent=sum.count?sum.count+" matched · "+sum.goCount+" Go (≥0%) · "+sum.deepFatigueCount+" Deep fatigue"+(sum.topReserve?" · Best: "+sum.topReserve.name+" ("+sum.topReserve.kmIntoRoute.toFixed(1)+" km, "+(sum.topReserve.reserve>=0?"+":"")+sum.topReserve.reserve.toFixed(1)+"%)":""):"";
+      if(sumBar)sumBar.textContent=sum.count?sum.count+" matched · "+shown.filter(m=>m.closeCall).length+" close · "+sum.goCount+" Go (≥0%) · "+sum.deepFatigueCount+" Deep fatigue"+(sum.topReserve?" · Best: "+sum.topReserve.name+" ("+sum.topReserve.kmIntoRoute.toFixed(1)+" km, "+(sum.topReserve.reserve>=0?"+":"")+sum.topReserve.reserve.toFixed(1)+"%)":""):"";
       table.hidden=shown.length===0;
       for(const m of shown){
         const tr=document.createElement("tr");
@@ -690,6 +694,7 @@ draw();
           (m.km??0).toFixed(2)+" km",
           m.targetLabel,
           m.reserve==null?"—":(m.reserve>=0?"+":"")+m.reserve.toFixed(1)+"% → "+(m.fatigueAdjustedReserve>=0?"+":"")+m.fatigueAdjustedReserve.toFixed(1)+"% (~"+m.estimatedPriorKj+" kJ)",
+          m.marginW==null?"—":(m.marginW>0?"+":"")+m.marginW.toFixed(1)+" W",
           ((m.windDeltaW?(m.windDeltaW>0?"+":"")+m.windDeltaW+" W "+(m.windDeltaW>0?"head":"tail"):"")+(m.windDeltaW&&m.surfaceDeltaW?" · ":"")+(m.surfaceDeltaW?(m.surfaceDeltaW>0?"+":"")+m.surfaceDeltaW+" W Crr":""))||"—",
           m.ttScore==null?"—":m.ttScore+"/100",
           m.interruptions==null?"—":String(m.interruptions),
@@ -710,6 +715,8 @@ draw();
     const status=$("rwgpsStatus");
     status.textContent="Fetching RideWithGPS route…";
     try{
+      lastRoutePoints=null;
+      renderRouteMatches();
       setEventRoute(null);
       const r=await fetchRwgpsRoutePoints($("rwgpsUrl").value);
       lastRoutePoints=r.points;lastRouteName=r.name+" ("+r.source.toUpperCase()+")";
@@ -722,6 +729,8 @@ draw();
   $("rwgpsGpxFile").onchange=async e=>{
     const file=e.target.files?.[0];if(!file)return;
     try{
+      lastRoutePoints=null;
+      renderRouteMatches();
       setEventRoute(null);
       const xml=await file.text();
       lastRoutePoints=parseGpxPoints(xml);
@@ -732,6 +741,9 @@ draw();
       $("rwgpsStatus").textContent=err.message;
     }finally{e.target.value="";}
   };
+  document.addEventListener("shortlist",renderRouteMatches);
+  $("routePenalty").onchange=renderRouteMatches;
+  $("routeSwing").oninput=renderRouteMatches;
   $("rwgpsCorridor").oninput=renderRouteMatches;
   if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").oninput=renderRouteMatches;
   if($("rwgpsWindMph"))$("rwgpsWindMph").oninput=renderRouteMatches;
@@ -741,7 +753,9 @@ draw();
   if($("rwgpsFilter"))$("rwgpsFilter").onchange=renderRouteMatches;
   $("rwgpsSort").onchange=renderRouteMatches;
   const savedPrefs=readRoutePrefs();
-  if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").value=String(savedPrefs.kjPerKm);
+  $("routePenalty").value=String(savedPrefs.penalty);
+  $("routeSwing").value=String(savedPrefs.swing);
+  $("rwgpsKjPerKm").value=String(savedPrefs.kjPerKm);
   if($("rwgpsWindMph"))$("rwgpsWindMph").value=String(savedPrefs.windMph);
   if($("rwgpsWindFrom"))$("rwgpsWindFrom").value=savedPrefs.windFrom;
   if($("rwgpsSurfaceOverride"))$("rwgpsSurfaceOverride").value=savedPrefs.surfaceOverride;
@@ -760,6 +774,8 @@ draw();
   };
   if($("rwgpsResetPrefs"))$("rwgpsResetPrefs").onclick=()=>{
     const d=clearRoutePrefs();
+    $("routePenalty").value=String(d.penalty);
+    $("routeSwing").value=String(d.swing);
     if($("rwgpsKjPerKm"))$("rwgpsKjPerKm").value=String(d.kjPerKm);
     if($("rwgpsWindMph"))$("rwgpsWindMph").value=String(d.windMph);
     if($("rwgpsWindFrom"))$("rwgpsWindFrom").value=d.windFrom;

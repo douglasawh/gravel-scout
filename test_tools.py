@@ -240,6 +240,41 @@ class Tools(unittest.TestCase):
                 self.assertEqual(curve["wattsBySecond"][5], 240 if len(rides) == 1 else 190)
                 self.assertEqual(curve["interruptedSeconds"], [5] if len(rides) == 1 else [])
 
+    def test_gap_budget_across_files(self):
+        from unittest.mock import patch
+        from power import curve_export, window_peaks
+        steady = list(enumerate([180] * 300))
+        brief = [(i, 210) for i in range(300) if i not in (70, 190)]
+        pause = [(i, 300) for i in range(300) if i >= 50 or i < 40]
+        for rides in ([steady, brief, pause], [pause, brief, steady]):
+            with patch("power.inputs", return_value=rides), patch("power.decode", side_effect=lambda raw, *_: raw):
+                strict = curve_export(None)
+                self.assertEqual(strict["wattsBySecond"][300], 180)
+                self.assertNotIn(300, strict["interruptedSeconds"])
+                for limit in (2, 30):  # 1% cap blocks the longer gap
+                    curve = curve_export(None, max_missing=limit)
+                    self.assertEqual(curve["wattsBySecond"][300], 209)
+                    self.assertEqual(curve["missingBySecond"][300], 2)
+                    self.assertIn(300, curve["interruptedSeconds"])
+        self.assertEqual(window_peaks(pause, (300,))[300]["missing"], 10)
+        with self.assertRaises(ValueError):
+            window_peaks(steady, max_missing=31)
+
+    def test_gap_windows_against_exhaustive_search(self):
+        import random
+        from power import window_peaks
+        rng = random.Random(617)
+        for _ in range(15):
+            readings = [rng.choice([0, 130, 230, 300]) for _ in range(350)]
+            for i in rng.sample(range(1, 349), 6):
+                readings[i] = None
+            for limit in (0, 2, 15):
+                windows = [readings[i:i+200] for i in range(151)]
+                score = lambda x: (x.count(None) <= min(limit, 2), sum(v or 0 for v in x), -x.count(None))
+                best = max(windows, key=score)
+                result = window_peaks(enumerate(readings), (200,), limit)[200]
+                self.assertEqual(result, {"watts": round(score(best)[1]/200), "missing": best.count(None)})
+
     def test_endurance_windows(self):
         result = peaks((t, 175) for t in range(28800))
         for hours in (2, 3, 4, 5, 6, 8):

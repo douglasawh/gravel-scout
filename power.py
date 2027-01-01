@@ -47,46 +47,54 @@ def peaks(samples):
     return {t: round(total/t) for t, total in result.items()}
 
 
-def elapsed_peaks(samples, durations=DURATIONS):
-    """Elapsed-time mean power over [t, t+d) treating pauses/gaps as 0 W."""
-    clean = [(stamp, watts) for stamp, watts in dedupe_samples(samples)
-             if watts is not None and 0 <= watts <= 3500]
-    if not clean:
-        return {}
-    span = clean[-1][0] - clean[0][0] + 1
+def window_peaks(samples, durations=DURATIONS, max_missing=0, *, elapsed_only=False):
+    """Score complete elapsed windows. Missing readings contribute zero work.
+
+    Prefer windows inside the total gap budget, then total work and coverage.
+    The budget never exceeds 1% of a duration. Fall back to interrupted windows
+    only where no qualifying positive effort exists.
+    """
+    if not isinstance(max_missing, int) or not 0 <= max_missing <= 30:
+        raise ValueError("Missing seconds must be between 0 and 30")
+    clean = [(t, w) for t, w in dedupe_samples(samples)
+             if w is not None and 0 <= w <= 3500]
     result = {}
-    n = len(clean)
+    if not clean:
+        return result
     for seconds in durations:
-        if seconds > span:
-            break
-        left = 0
-        window_sum = 0.0
-        best_sum = 0.0
-        for right in range(n):
-            rt, rw = clean[right]
-            window_sum += rw
-            while clean[left][0] <= rt - seconds:
-                window_sum -= clean[left][1]
+        if clean[-1][0] - clean[0][0] + 1 < seconds:
+            continue
+        budget = seconds if elapsed_only else min(max_missing, seconds // 100)
+        left = total = 0
+        eligible = fallback = (0, 0)
+        for right, (stamp, watts) in enumerate(clean):
+            total += watts
+            while clean[left][0] <= stamp - seconds:
+                total -= clean[left][1]
                 left += 1
-            if window_sum > best_sum:
-                best_sum = window_sum
-        if best_sum > 0:
-            result[seconds] = round(best_sum / seconds)
+            # With nonnegative power, an optimum can end at a sample. The
+            # earliest complete window dominates any shorter starting prefix.
+            missing = seconds - (right - left + 1)
+            if missing <= budget:
+                if total > eligible[0] or (total == eligible[0] and missing < eligible[1]):
+                    eligible = total, missing
+            elif total > fallback[0] or (total == fallback[0] and missing < fallback[1]):
+                fallback = total, missing
+        total, missing = eligible if eligible[0] else fallback
+        if total:
+            result[seconds] = {"watts": round(total / seconds), "missing": missing}
     return result
 
 
+def elapsed_peaks(samples, durations=DURATIONS):
+    # Unlimited elapsed comparison, including gaps of any length.
+    return {t: item["watts"] for t, item in
+            window_peaks(samples, durations, elapsed_only=True).items()}
+
+
 def peaks_with_flags(samples, durations=DURATIONS):
-    """Prefer strictly continuous peaks; fill gap-broken durations as interrupted elapsed-time."""
-    deduped = dedupe_samples(samples)
-    continuous = peaks(deduped)
-    elapsed = elapsed_peaks(deduped, durations)
-    out = {}
-    for seconds in durations:
-        if seconds in continuous:
-            out[seconds] = {"watts": continuous[seconds], "interrupted": False}
-        elif seconds in elapsed:
-            out[seconds] = {"watts": elapsed[seconds], "interrupted": True}
-    return out
+    return {t: {"watts": item["watts"], "interrupted": bool(item["missing"])}
+            for t, item in window_peaks(samples, durations).items()}
 
 
 MAX_FILE = 64 * 1024 * 1024
@@ -174,16 +182,16 @@ def inventory(path):
     return counts
 
 
-def curve_export(source, since=None, until=None, coverage=False):
+def curve_export(source, since=None, until=None, coverage=False, max_missing=0):
     best = {}
-    interrupted = {}
+    gaps = {}
     seen = used = errors = 0
     days = set()
     for raw in inputs(source):
         seen += 1
         try:
             samples = decode(raw, since, until)
-            flagged = peaks_with_flags(samples)
+            flagged = window_peaks(samples, max_missing=max_missing)
             if coverage and flagged:
                 days.update(stamp // 86400 for stamp, watts in dedupe_samples(samples)
                             if watts is not None and 0 <= watts <= 3500)
@@ -196,11 +204,12 @@ def curve_export(source, since=None, until=None, coverage=False):
         if flagged:
             used += 1
         for seconds, info in flagged.items():
-            w, is_int = info["watts"], info["interrupted"]
-            # Prefer continuous efforts across files, just as within one file.
-            if seconds not in best or (not is_int, w) > (not interrupted[seconds], best[seconds]):
+            budget = min(max_missing, seconds // 100)
+            w, missing = info["watts"], info["missing"]
+            score = (missing <= budget, w, -missing)
+            if seconds not in best or score > (gaps[seconds] <= budget, best[seconds], -gaps[seconds]):
                 best[seconds] = w
-                interrupted[seconds] = is_int
+                gaps[seconds] = missing
     print(f"{used} of {seen} FIT files contributed power. {errors} decode errors.", file=sys.stderr)
     if days:
         dates = [datetime.fromtimestamp(day * 86400, timezone.utc).date() for day in sorted(days)]
@@ -209,7 +218,8 @@ def curve_export(source, since=None, until=None, coverage=False):
               file=sys.stderr)
         print("Months with samples: " + ", ".join(months), file=sys.stderr)
     return {"wattsBySecond": best,
-            "interruptedSeconds": sorted(t for t in best if interrupted[t])}
+            "interruptedSeconds": sorted(t for t in best if gaps[t]),
+            "missingBySecond": {t: gaps[t] for t in best if gaps[t]}}
 
 
 def summarize(source, since=None, until=None, coverage=False):
@@ -223,7 +233,11 @@ def main():
     parser.add_argument("--through", type=date.fromisoformat, help="last UTC date (YYYY-MM-DD)")
     parser.add_argument("--inventory", action="store_true", help="only count file types in a ZIP")
     parser.add_argument("--coverage", action="store_true", help="report dates with cycling power to stderr")
+    parser.add_argument("--max-missing", type=int, default=0, metavar="SECONDS",
+                        help="Allow up to 30 missing seconds per effort, capped at 1%% of duration")
     args = parser.parse_args()
+    if not 0 <= args.max_missing <= 30:
+        parser.error("--max-missing must be between 0 and 30.")
     if args.since and args.through and args.since > args.through:
         parser.error("Start date must be on or before end date.")
     try:
@@ -231,7 +245,8 @@ def main():
             print(json.dumps(inventory(args.source), indent=2))
             return
         curve = curve_export(args.source, midnight(args.since) if args.since else None,
-                         midnight(args.through)+86400 if args.through else None, coverage=args.coverage)
+                         midnight(args.through)+86400 if args.through else None, coverage=args.coverage,
+                         max_missing=args.max_missing)
     except ImportError:
         sys.exit("Install fitdecode in your virtual environment first.")
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:

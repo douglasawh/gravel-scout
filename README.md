@@ -124,9 +124,13 @@ python3 -m venv .venv
 .venv/bin/python power.py --coverage /path/to/cycling-files > curve.json
 ```
 
-The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. For each duration, the highest continuous average across all files wins. If no continuous effort qualifies, the export uses an elapsed-time average with missing seconds counted as zero. The JSON lists these durations in `interruptedSeconds` so the import preview and saved profile label them **Interrupted**. Re-export older files to recover missing labels.
+The optional `--coverage` report shows UTC dates and months with qualifying power samples on stderr. This helps spot missing months without adding dates to the JSON. A month with samples may still be incomplete. By default, for each duration the highest continuous average across all files wins. If no continuous effort qualifies, the export uses an elapsed-time average with missing seconds counted as zero. The JSON lists these durations in `interruptedSeconds` so the import preview and saved profile label them **Interrupted**. Re-export older files to recover missing labels.
 
-Import the resulting JSON and open **Compare power with saved profile** to check each incoming wattage, difference and previous source before saving. A change against an interrupted or estimated point is not evidence of a fitness change. Cancel to keep the original curve. Only peak watts by duration leave the script. It counts zero watts, breaks windows on gaps or missing power and never joins rides. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
+For brief recording gaps, try `python3 power.py --max-missing 2 workouts.zip > curve.json`. This allows up to two missing seconds **in total** per window, counted as zero watts. The limit is capped at 1% of each duration and cannot exceed 30 seconds. The best qualifying effort can replace a lower continuous value. If none qualifies, the elapsed fallback still applies. Across files, ties in rounded watts within the same eligibility group favor fewer missing seconds.
+
+All gapped efforts remain **Interrupted**. The import preview shows the count from `missingBySecond`. The rider profile saves the label. Keep the original JSON privately for the counts. A gap alone cannot distinguish a stop from a recording failure.
+
+Import the resulting JSON and open **Compare power with saved profile** to check each incoming wattage, difference and previous source before saving. A change against an interrupted or estimated point is not evidence of a fitness change. Cancel to keep the original curve. The export contains watts and gap metadata by duration. Recorded zeros count as valid readings. The script never joins separate files. Smart recording and stops may eliminate longer efforts. Missing durations retain earlier values. Review the whole curve for spikes and ensure power does not rise with duration. A best observed effort may understate fitness.
 
 ## Model and limits
 
@@ -396,3 +400,11 @@ Open **Match RideWithGPS route / GPX**, load a route, then expand **Check events
 - **Add events manually** without a key or network connection. Use the venue or a road closure point and enter the affected times. For a parade or race, add each relevant crossing separately. Manual entries remain until cleared or reloaded.
 
 The check estimates the nearest point during each overlapping pass, including return legs. Matching uses local route geometry and constant speed. Missing end times use a three-hour estimate. Listings without start times or coordinates are skipped. A venue radius cannot predict specific road closures. Always check local traffic notices, especially for unticketed events and rides spanning multiple cities or days.
+
+## Compare late-ride targets
+
+After matching a GPX or RideWithGPS route, adjust **Est. kJ/km** and **Fatigue penalty**. Full model uses your durability curve. Half penalty turns a modeled 20% loss into 10%. Fresh legs removes that loss. The estimate uses distance from the route start and does not account for work before the route. Set kJ/km to zero for a fresh comparison.
+
+**Margin** is available watts after fatigue minus estimated demand. **Go** includes zero. **Close calls** includes both small deficits and small surpluses within the selected range. **Above margin** requires a surplus strictly larger than that range. For example, a 12 W surplus passes Go but remains a close call at ±20 W. The range is a planning assumption, not a calibrated confidence interval. Classification uses unrounded values.
+
+Route preferences stay in local browser storage. Reset restores full fatigue and a ±20 W range. The target sheet and CSV include the scenario and margin so you can compare different assumptions without changing your rider profile.
